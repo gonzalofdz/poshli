@@ -24,6 +24,7 @@ fi
 
 _label=$1
 shift
+_commit=${GITHUB_SHA:-unknown}
 _log=${TMPDIR:-/tmp}/poshli_ci_run.$$.log
 trap 'rm -f "$_log"' 0 1 2 3 15
 
@@ -58,15 +59,15 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
 			{ tests += $3; passed += $6; failed += $9; suites++ }
 			END { printf "%d tests, %d passed, %d failed, %d suites", tests, passed, failed, suites }')
 		_skips=$(grep -c '\[SKIP\]' "$_log" 2>/dev/null || true)
-		printf '::notice title=%s::%s; skips: %s\n' \
-			"$_label" "$_totals" "$_skips"
+		printf '::notice title=%s [%s]::%s; skips: %s\n' \
+			"$_label" "$_commit" "$_totals" "$_skips"
 		unset _totals _skips
 	fi
 fi
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 	{
-		printf '### %s\n\n' "$_label"
+		printf '### %s (%s)\n\n' "$_label" "$_commit"
 		if [ "$_aborted" -eq 0 ]; then
 			printf '```text\n'
 			grep -E 'Tests run:|\[SKIP\]|ABORTED' "$_log"
