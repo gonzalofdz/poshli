@@ -237,7 +237,7 @@ The module-prefix renaming (see [Naming Policy](#naming-policy)) was technically
 
 ### Debian packaging
 
-The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.6.0-1` was built and validated locally on 2026-12-01 against the current tree with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`. The published GitHub Release `v0.5.0` carries the earlier `0.5.0-1` binary; `0.6.0` is prepared but not published. The package version separates the upstream version from the Debian revision:
+The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.6.0-1` was built and validated locally on 2026-12-01 against the tagged tree with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`, and published on the GitHub Release [`v0.6.0`](https://github.com/gonzalofdz/poshli/releases/tag/v0.6.0) as `poshli_0.6.0-1_all.deb` (SHA-256 `11bbd81809d43f9b1d04df7912e9d601bcbe133fe4b8445b11bb26827de307d6`). The earlier published GitHub Release `v0.5.0` carries the `0.5.0-1` binary. The package version separates the upstream version from the Debian revision:
 
 ```text
 0.6.0-1
