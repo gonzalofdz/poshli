@@ -528,6 +528,12 @@ make test-bundle
 
 # Verify the committed bundle is synchronized with src/:
 make check-bundle
+
+# Check that README documents every public function and the version metadata:
+make api-inventory
+
+# Run checkbashisms and accept only the documented false positives:
+make check-bashisms
 ```
 
 > **Current local validation (2026-11-28):** the suite contains **777 tests** (226 `num`, 74 `fs`, 303 `str`, 151 `encoding`, 23 guards). The full suite passed **777/777** in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle; plus BusyBox 1.36.1 `sh` with its own `awk`, over sources and bundle. No failures or skips. `ksh93`, `mksh` and BWK `original-awk` were not installed in this run; those are availability gaps, not validation failures. These are local measurements, not a certification of every platform.

@@ -50,6 +50,9 @@ jobs:
       - name: Check ShellCheck baseline
         run: sh tools/ci/shellcheck.sh
 
+      - name: Check public API inventory
+        run: sh tools/ci/api_inventory.sh
+
   awk-matrix:
     runs-on: ubuntu-latest
     strategy:

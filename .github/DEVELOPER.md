@@ -145,6 +145,11 @@ Every function added or modified must include unit tests in `tests/`:
 
 Portability CI: Linux `ksh93`/`mksh` runs as four jobs with GNU awk and `mawk` selected explicitly. macOS 15/26, FreeBSD 15.1, OpenBSD 8.0 and NetBSD 11.1 run through `.github/workflows/portability.yml` on manual dispatch, weekly, and on pushes to `master` that touch portable code (`src/`, `tests/`, `tools/ci/`, `poshli.sh`, `Makefile`). The workflow verifies the toolchain identity, and `tools/ci/portability_run.sh` fails a configuration that aborts before the `Tests run:` summary and publishes the per-configuration totals to the job summary; under GitHub Actions it also emits the aggregate totals as a notice annotation, so the evidence remains readable without authenticated access to the job log. External failures must be triaged before claiming platform support.
 
+Repository consistency gates (not runtime behavior, so they are not part of the test suite):
+
+- `make api-inventory` (`tools/ci/api_inventory.sh`) checks that every public function in `src/` is documented in both README tables, that every documented function exists, that `BUNDLE_SOURCES` covers all modules, that each module has a load guard, and that `POSHLI_VERSION` matches README, `tests/test_guards.sh` and the upstream part of `debian/changelog`. It runs in the `shellcheck` CI job.
+- `make check-bashisms` (`tools/ci/check_bashisms.sh`) runs `checkbashisms -f -p` and accepts only the exact known false positives: the no-shebang advisory for `src/`, the `source` word inside the diagnostic string in `src/str.sh` and `poshli.sh`, the `.` case pattern in `src/num.sh` and `poshli.sh`, and the numeric `trap` in `tests/run_all.sh`. Any other finding fails. `--strict` prints the raw output. If `checkbashisms` is not installed, the gate exits 0 with a notice; it is never a build dependency.
+
 ---
 
 ## 8. Architecture and Module Layout

@@ -13,7 +13,7 @@ BUNDLE_OUTPUT ?= poshli.sh
 BUNDLE_SOURCES = src/core.sh src/num.sh src/fs.sh src/case_data.sh src/str.sh src/encoding.sh
 LIBDIR = $(DESTDIR)$(PREFIX)/lib/poshli
 
-.PHONY: all bundle check-bundle check-bashisms case-data test test-bundle install uninstall clean
+.PHONY: all bundle check-bundle check-bashisms api-inventory case-data test test-bundle install uninstall clean
 
 all: bundle
 
@@ -42,11 +42,10 @@ check-bundle:
 	fi
 
 check-bashisms:
-	@if command -v checkbashisms >/dev/null 2>&1; then \
-		checkbashisms -f -p src/*.sh poshli.sh tests/*.sh tests/shims/awk tests/shims/od tests/shims/wc; \
-	else \
-		printf 'checkbashisms is not installed (devscripts package); skipping check.\n'; \
-	fi
+	@sh tools/ci/check_bashisms.sh
+
+api-inventory:
+	@sh tools/ci/api_inventory.sh
 
 case-data:
 	@printf 'Generating src/case_data.sh...\n'
