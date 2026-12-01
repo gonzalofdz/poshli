@@ -41,9 +41,9 @@ sudo make install PREFIX=/usr/local
 The repository also provides a Debian binary package. It is not part of the Debian archive; install the local file explicitly:
 
 ```sh
-sudo apt install ./poshli_0.5.0-2_all.deb
+sudo apt install ./poshli_0.6.0-1_all.deb
 # or:
-sudo dpkg -i poshli_0.5.0-2_all.deb
+sudo dpkg -i poshli_0.6.0-1_all.deb
 ```
 
 The package installs the bundle at `/usr/share/poshli/poshli.sh`.
@@ -172,7 +172,7 @@ fs_is_file, fs_is_dir, fs_is_readable, fs_is_writable, fs_is_exec, fs_is_empty_f
 
 ### History
 
-The module-prefix convention replaced the earlier unprefixed names (`trim`, `lower`, `upper`, `is_file`, `randomize`, `base64_enc`, ...). This rename was technically a breaking change and no compatibility aliases are provided: update call sites to the prefixed names. It took place during the initial consolidation of the public API, before `1.0.0`, and required no major version bump under the pre-1.0.0 policy (`POSHLI_VERSION` is `0.5.0`); see [Versioning Policy](#versioning-policy).
+The module-prefix convention replaced the earlier unprefixed names (`trim`, `lower`, `upper`, `is_file`, `randomize`, `base64_enc`, ...). This rename was technically a breaking change and no compatibility aliases are provided: update call sites to the prefixed names. It took place during the initial consolidation of the public API, before `1.0.0`; that consolidation shipped as `0.5.0`. See [Versioning Policy](#versioning-policy).
 
 ---
 
@@ -184,7 +184,7 @@ POSHLI follows Semantic Versioning using the format:
 MAJOR.MINOR.PATCH
 ```
 
-The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-coresh)) and is currently `0.5.0`.
+The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-coresh)) and is currently `0.6.0`.
 
 ### Pre-1.0.0 development
 
@@ -237,14 +237,14 @@ The module-prefix renaming (see [Naming Policy](#naming-policy)) was technically
 
 ### Debian packaging
 
-The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.5.0-2` was built and validated locally on 2026-11-24 against the current tree with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`. The published GitHub Release `v0.5.0` carries the earlier `0.5.0-1` binary. The package version separates the upstream version from the Debian revision:
+The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.6.0-1` was built and validated locally on 2026-12-01 against the current tree with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`. The published GitHub Release `v0.5.0` carries the earlier `0.5.0-1` binary; `0.6.0` is prepared but not published. The package version separates the upstream version from the Debian revision:
 
 ```text
-0.5.0-2
+0.6.0-1
 ```
 
-- `0.5.0` — upstream Poshli version (`POSHLI_VERSION`).
-- `-2` — second Debian packaging revision; it declares `awk` in `Build-Depends` and a real `awk` provider in `Depends`.
+- `0.6.0` — upstream Poshli version (`POSHLI_VERSION`).
+- `-1` — first Debian packaging revision of this upstream version; it declares `awk` in `Build-Depends` and a real `awk` provider in `Depends`.
 
 The packaging files specify `/usr/share/poshli/poshli.sh` as the install location. The package has **not** been uploaded to the Debian archive; it is distributed as a local/GitHub artifact.
 
@@ -322,7 +322,7 @@ Developers: [DEVELOPER.md](.github/DEVELOPER.md) documents the full criteria for
 
 | Variable | Description |
 | :--- | :--- |
-| `POSHLI_VERSION` | Constant string exposed by the loaded library containing the current POSHLI release version (e.g. `'0.5.0'`). |
+| `POSHLI_VERSION` | Constant string exposed by the loaded library containing the current POSHLI release version (e.g. `'0.6.0'`). |
 
 ---
 

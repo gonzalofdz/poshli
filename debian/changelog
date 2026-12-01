@@ -1,3 +1,13 @@
+poshli (0.6.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Add num_to_decimal: converts decimal, hexadecimal, binary and octal
+    input to a canonical decimal integer in 0..2147483647.
+  * Add str_remove_prefix, str_remove_suffix, str_join and str_quote.
+  * Add str_repeat with a documented 0..100000 count limit.
+
+ -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Tue, 01 Dec 2026 10:29:00 +0100
+
 poshli (0.5.0-2) unstable; urgency=medium
 
   * Declare awk in Build-Depends and a real awk provider in Depends.
