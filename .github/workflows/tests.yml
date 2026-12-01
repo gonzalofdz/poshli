@@ -147,3 +147,38 @@ jobs:
 
       - name: Run suite (bundle)
         run: make test-bundle POSHLI_TEST_SHELL="${{ matrix.shell }}"
+
+  publish-release:
+    needs: [test, shellcheck, awk-matrix, ksh-mksh]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the validated release artifact
+        run: |
+          set -eu
+          git fetch origin release/v0.6.0
+          git show origin/release/v0.6.0:dist/poshli_0.6.0-1_all.deb > /tmp/poshli_0.6.0-1_all.deb
+          git show origin/release/v0.6.0:RELEASE_NOTES_v0.6.0.md > /tmp/release-notes.md
+          EXPECTED_COMMIT=8c64b0d09ceddf060f9fe98128100887d0c8990f
+          EXPECTED_SHA=11bbd81809d43f9b1d04df7912e9d601bcbe133fe4b8445b11bb26827de307d6
+          test "$(git rev-parse 'v0.6.0^{commit}')" = "$EXPECTED_COMMIT"
+          echo "$EXPECTED_SHA  /tmp/poshli_0.6.0-1_all.deb" | sha256sum -c -
+          test "$(dpkg-deb -f /tmp/poshli_0.6.0-1_all.deb Version)" = "0.6.0-1"
+          grep -q "$EXPECTED_SHA" /tmp/release-notes.md
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          gh release create v0.6.0 \
+            --verify-tag \
+            --title 'POSHLI 0.6.0' \
+            --notes-file /tmp/release-notes.md \
+            /tmp/poshli_0.6.0-1_all.deb
+          gh release view v0.6.0 --json tagName,url,isDraft,isPrerelease,assets
