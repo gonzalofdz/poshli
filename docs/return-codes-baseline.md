@@ -25,6 +25,7 @@
 | num | num_is_bin | predicate | 1 | 1 | 1 | 1 | - | - | |
 | num | num_is_octal | predicate | 0 | 1 | 1 | 1 | - | - | |
 | num | num_is_bool | predicate | 1 | 1 | 1 | 1 | - | - | |
+| num | num_to_decimal | operational | 0 | 1 | 2 | 1 | - | - | output 0..2147483647 |
 | num | num_randomize | operational | 0 | 1 | 2 | 1 | - | - | output 0..limit-1 |
 | fs | fs_is_file | predicate | 0 | 1 | 2 | 1 | 1 | 1 | |
 | fs | fs_is_dir | predicate | 0 | 1 | 2 | 1 | 1 | 0 | |
@@ -126,3 +127,19 @@ Este documento es una instantanea historica de la Fase 0 y no se reescribe. Se a
 - `num_is_bin` y `num_is_bool`: el resultado correcto del caso de exito es `0`, no `1` (la tabla de la seccion 2 los muestra como `1`).
 - `num_is_empty_file` es un error tipografico; la funcion correcta es `fs_is_empty_file`.
 - La recomendacion de version `0.6.0` de la seccion 5 queda superada por la decision D3 aprobada: se mantiene `0.5.0`.
+
+## 9. Addendum: nuevas funciones de `str.sh` (2026-11-28)
+
+Esta seccion amplia la instantanea historica sin reescribir las anteriores.
+
+| Modulo | Funcion | Tipo README | success | empty | missing | invalid | notes |
+| :----- | :------ | :---------- | :-----: | :---: | :-----: | :-----: | :---- |
+| str | str_remove_prefix | transformer | 0 | 0 | 2 | - | prefijo literal; ausente -> identidad |
+| str | str_remove_suffix | transformer | 0 | 0 | 2 | - | sufijo literal; ausente -> identidad |
+| str | str_repeat | transformer | 0 | 0 | 2 | 1 | count 0..100000; fuera de rango -> 1 con diagnostico |
+| str | str_join | transformer | 0 | 0 | 2 | - | sin items -> linea vacia |
+| str | str_quote | transformer | 0 | 0 | 0 | - | argumento opcional; sin argumento -> `''` |
+
+`str_quote` no devuelve `2`: su argumento es opcional, como en `str_trim`, `str_lower`, `str_upper`, `str_len` y `str_len_bytes`.
+
+Estado (2026-11-28): Fase 6 completada y commiteada en `66d0d7a`. Las nuevas funciones estan cubiertas por **777/777** pruebas en `make test` y `make test-bundle`, y por la matriz local de **20 ejecuciones, 777/777**. El bundle esta sincronizado.

@@ -135,6 +135,11 @@ Actions read as `<module>_<verb>[_<detail>]`:
 ```text
 str_trim
 str_replace
+str_remove_prefix
+str_remove_suffix
+str_repeat
+str_join
+str_quote
 num_randomize
 encoding_base64_encode
 encoding_base64_decode
@@ -158,6 +163,7 @@ Related functions follow a predictable pattern and differ only in a small, regul
 
 ```text
 str_starts_with / str_ends_with
+str_remove_prefix / str_remove_suffix
 str_len         / str_len_bytes
 encoding_base64_encode / encoding_base64_decode
 num_is_integer, num_is_natural, num_is_number, num_is_hex, num_is_bin, num_is_octal, num_is_bool
@@ -293,11 +299,12 @@ Every public function is classified with the [dependency levels](#dependency-lev
 | :--- | :--- | :--- | :--- |
 | `POSHLI_VERSION` | 1 | none | Constant variable. |
 | `num_is_integer`, `num_is_natural`, `num_is_number`, `num_is_hex`, `num_is_bin`, `num_is_octal`, `num_is_bool` | 1 | none | Pure POSIX shell (`case`, `test`). |
+| `num_to_decimal <val>` | 2 | `awk` | Converts decimal, hexadecimal, binary and octal input to a canonical decimal integer. Indirect: the `num_is_*` validators (level 1). |
 | `num_randomize <limit>` | 2 | `awk` (`srand`, `rand`, `int`) | Randomness comes from the `awk` implementation's PRNG (see the note below). Indirect: `num_is_natural` (level 1). |
 | `fs_is_file`, `fs_is_dir`, `fs_is_readable`, `fs_is_writable`, `fs_is_exec`, `fs_is_empty_file` | 1 | none | Pure POSIX shell (`test`). |
 | `fs_is_plain_text` | 2 | `od`, `awk` | Also `test` (level 1). Documented byte heuristic; see [Filesystem](#2-filesystem-fssh). |
-| `str_empty`, `str_trim`, `str_starts_with`, `str_ends_with`, `str_contains`, `str_replace` | 1 | none | Pure POSIX shell (`test`, `case`, parameter expansion). |
-| `str_lower`, `str_upper` | 2 | `od`, `awk`, shell `printf` | Via the internal `_poshli_case_map`; the mapping data (`src/case_data.sh`) is embedded in the library, not an external dependency. |
+| `str_empty`, `str_trim`, `str_starts_with`, `str_ends_with`, `str_contains`, `str_replace`, `str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join`, `str_quote` | 1 | none | Pure POSIX shell (`test`, `case`, parameter expansion, `printf`, `shift`). |
+| `str_lower`, `str_upper` | 2 | `od`, `awk`, shell `printf` | Implemented by a private internal helper; the mapping data (`src/case_data.sh`) is embedded in the library, not an external dependency. |
 | `str_len` | 2 | `od`, `awk` | UTF-8 validation and code-point counting over byte numbers. |
 | `str_len_bytes` | 2 | `wc`, `awk` | `awk` only normalizes the `wc` output (some BSD and macOS `wc` pad counts with leading blanks); the count itself comes from `wc -c`. |
 | `encoding_base64_encode` | 2 | `wc`, `od`, `awk`, shell `printf` | Also `test`, `case`, parameter expansion (level 1). |
@@ -343,10 +350,12 @@ POSHLI distinguishes boolean predicates from operational functions:
 | `num_is_natural <val>` | Returns 0 if `<val>` is a non-negative integer without sign (`0`, `1`, `42`). Rejects negative or explicit signs (`-1`, `+1`). |
 | `num_is_hex <val>` | Returns 0 if `<val>` is hexadecimal (`0xFF`, `1a`, `DEADBEEF`), with optional `0x`/`0X` prefix. |
 | `num_is_bin <val>` | Returns 0 if `<val>` is binary (`10110`, `0b1010`), with optional `0b`/`0B` prefix. |
+| `num_is_octal <val>` | Returns 0 if `<val>` is octal (`755`, `0o755`), with optional `0o`/`0O` prefix. |
 | `num_is_bool <val>` | Returns 0 if `<val>` is a case-insensitive boolean literal: `0`, `1`, `true` or `false`. Rejects any other value. |
+| `num_to_decimal <val>` | Prints the decimal value of a non-negative integer in the range `0..2147483647`. Accepts decimal digits (`42`), or hexadecimal (`0xFF`), binary (`0b1010`) and octal (`0o755`) values with an explicit prefix. Digits without a prefix are always decimal, so `0777` is 777, and bare `FF` is rejected as ambiguous. Returns 1 for invalid input (silently), an out-of-range value, an `awk` failure, or a write error (the latter three diagnose on stderr and never produce stdout); returns 2 if no argument is passed. |
 | `num_randomize <limit>` | Prints a random integer from `0` to one less than `<limit>` (`num_randomize 5` prints `0`–`4`). Returns 1 if `<limit>` is not a natural number in `1..2147483647`, or if `awk` fails (diagnostic on stderr, no stdout); returns 2 if no argument is passed. |
 
-*The numeric predicates return `1` when the argument is missing or invalid. `num_randomize` returns `2` when no argument is passed. The randomness of `num_randomize` comes from the `awk` pseudo-random generator (not cryptographic; see the note in [Dependency Policy](#dependency-policy)).*
+*The numeric predicates return `1` when the argument is missing or invalid. `num_to_decimal` and `num_randomize` return `2` when no argument is passed. The randomness of `num_randomize` comes from the `awk` pseudo-random generator (not cryptographic; see the note in [Dependency Policy](#dependency-policy)).*
 
 ---
 
@@ -384,8 +393,13 @@ POSHLI distinguishes boolean predicates from operational functions:
 | `str_len [str]` | Prints the number of Unicode code points in `[str]` (valid UTF-8). If no argument is given, treats it as empty string and prints `0`. Independent of `${#str}`, the shell, and the active locale. Combining marks and emoji components count separately; grapheme clusters are not counted. For invalid UTF-8, prints nothing, writes a diagnostic to standard error, and returns `1`. If `od` cannot read the input bytes, prints nothing, writes a diagnostic to standard error, and returns `1`. |
 | `str_len_bytes [str]` | Prints the exact number of bytes in `[str]` using `wc -c`, with the count normalized through `awk` (some BSD and macOS `wc` implementations pad counts with leading blanks). If no argument is given, treats it as empty string and prints `0`. Always locale-independent. Returns 0 on success. If `wc` cannot count the bytes or `awk` cannot normalize the count, prints nothing, writes a diagnostic to standard error, and returns `1`. |
 | `str_replace <search> <replace> <str>` | Prints `<str>` with all literal occurrences of `<search>` replaced with `<replace>`. Handles special characters safely. Returns `2` when arguments are insufficient. |
+| `str_remove_prefix <str> <prefix>` | Prints `<str>` with the leading literal `<prefix>` removed when present, and unchanged otherwise. Matching is literal and case-sensitive (no glob metacharacters). An empty prefix leaves the string unchanged. Returns `0` on success, `1` on a write error, and `2` when fewer than two arguments are passed. |
+| `str_remove_suffix <str> <suffix>` | Prints `<str>` with the trailing literal `<suffix>` removed when present, and unchanged otherwise. Same matching, empty-suffix, and return-code behavior as `str_remove_prefix`. |
+| `str_repeat <str> <count>` | Prints `<str>` repeated `<count>` times. `<count>` is a decimal natural number with optional leading zeros in `0..100000`; zero and an empty string print an empty line. Counts above the limit return `1` with a diagnostic, because larger results are not practical in a POSIX shell; use `awk` or `head(1)` for large generated data. Time and memory grow with the result, not with the square of the count. Returns `2` when fewer than two arguments are passed. |
+| `str_join <separator> [item...]` | Prints the items joined by the separator on one line. The separator is mandatory; zero items print an empty line. Empty items are preserved (`str_join "," "" ""` prints `,`), and items may contain newlines. Returns `0` on success, `1` on a write error, and `2` when the separator is missing. |
+| `str_quote [str]` | Prints `<str>` as a single POSIX shell word: it is wrapped in single quotes and every embedded `'` is encoded as `'\''`. Evaluating the result as one word recovers the original bytes exactly, including spaces, tabs, newlines and shell metacharacters. The encoding is valid but not necessarily minimal (a leading or trailing quote can leave redundant empty quotes). With no argument it prints `''`. Returns `0` on success and `1` on a write error. It quotes data; it does not validate it. |
 
-*The operational functions that require multiple mandatory arguments (`str_replace`) return `2` when arguments are missing.*
+*The operational functions that require multiple mandatory arguments (`str_replace`, `str_remove_prefix`, `str_remove_suffix`, `str_repeat` and `str_join`) return `2` when arguments are missing. `str_quote` has an optional argument, like `str_trim`, `str_lower`, `str_upper`, `str_len` and `str_len_bytes`.*
 
 ---
 
@@ -432,6 +446,8 @@ POSHLI distinguishes three concepts that are often all called "length":
 - `str_len_bytes` counts **bytes** exactly and is always locale-independent. The `wc -c` output is normalized with `awk`, because some BSD and macOS `wc` implementations pad the count with leading blanks.
 - Neither function counts **grapheme clusters** (visual characters). A combining mark or the components of a ZWJ emoji are counted separately. POSHLI does not normalize text, so `é` (U+00E9) and `e` + U+0301 are different code-point sequences even when they render identically.
 - For invalid UTF-8, `str_len` prints nothing, writes a diagnostic to standard error, and returns `1`. Use `str_len_bytes` when the data is not known to be valid UTF-8.
+
+The transformations that do not interpret text preserve their input bytes and do not reject invalid UTF-8: `str_trim`, `str_replace`, `str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join` and `str_quote`. UTF-8 validation is limited to `str_len`, `str_lower` and `str_upper`.
 
 ### Case mapping (`str_lower` / `str_upper`)
 
@@ -501,7 +517,7 @@ fi
 
 ## Testing
 
-POSHLI includes a self-contained automated test suite that runs under standard POSIX shells and uses only standard utilities. The number of tests adapts to the environment: locale-dependent tests run only when a UTF-8 locale is available, and permission-sensitive tests are skipped when the suite runs as root. The reported total is therefore environment-dependent; the full local matrix reports 635 tests. The case-mapping tests are environment-independent, because `str_lower`/`str_upper` never consult the locale or any Unicode behavior of the `awk` implementation and the expectations are fixed vectors:
+POSHLI includes a self-contained automated test suite that runs under standard POSIX shells and uses only standard utilities. The number of tests adapts to the environment: locale-dependent tests run only when a UTF-8 locale is available, and permission-sensitive tests are skipped when the suite runs as root. The reported total is therefore environment-dependent; the current suite contains 777 tests. The case-mapping tests are environment-independent, because `str_lower`/`str_upper` never consult the locale or any Unicode behavior of the `awk` implementation and the expectations are fixed vectors:
 
 ```sh
 # Run test suite against modular sources (src/):
@@ -514,6 +530,8 @@ make test-bundle
 make check-bundle
 ```
 
+> **Current local validation (2026-11-28):** the suite contains **777 tests** (226 `num`, 74 `fs`, 303 `str`, 151 `encoding`, 23 guards). The full suite passed **777/777** in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle; plus BusyBox 1.36.1 `sh` with its own `awk`, over sources and bundle. No failures or skips. `ksh93`, `mksh` and BWK `original-awk` were not installed in this run; those are availability gaps, not validation failures. These are local measurements, not a certification of every platform.
+>
 > **`awk` implementation coverage (designed vs. verified)**: the library's `awk` code uses only POSIX `awk` features and never the locale, so its results are designed not to vary between conforming `awk` implementations. The matrix was re-executed **manually on 2026-11-21** in Ubuntu 24.04 with `dash` 0.5.12-6ubuntu5, `bash` 5.2.21-2ubuntu4 (`--posix`), GNU awk 5.2.1-2ubuntu0.1, `mawk` 1.3.4.20240123-1build1 and BusyBox 1.36.1-6ubuntu3.1. Every run executed the full suite (611 tests) with **611/611 passing and no skips**:
 >
 > - GNU awk 5.2.1: `dash` and `bash --posix` (sources and bundle).

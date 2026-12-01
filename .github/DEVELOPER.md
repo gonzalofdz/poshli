@@ -25,7 +25,7 @@ Every POSHLI function must strictly follow one of two predictable behaviors:
    - Return `1` for false / condition not met.
    - They never return `2`. Missing or empty/invalid input is treated as false (`1`) when the predicate can answer the question.
 
-2. **Transformer / Producer Functions** (`str_trim`, `str_lower`, `str_upper`, `str_len`, `str_len_bytes`, `str_replace`):
+2. **Transformer / Producer Functions** (`str_trim`, `str_lower`, `str_upper`, `str_len`, `str_len_bytes`, `str_replace`, `str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join`, `str_quote`):
    - Print the processed result to `stdout` using `printf '%s\n'`.
    - Return `0` on success.
    - Return `1` if the input is invalid or the operation cannot be performed correctly.
@@ -151,6 +151,7 @@ Portability CI: Linux `ksh93`/`mksh` runs as four jobs with GNU awk and `mawk` s
 
 - `src/` contains the modular source files (`core.sh`, `num.sh`, `fs.sh`, `case_data.sh`, `str.sh`, `encoding.sh`). Each module is self-contained and uses a load guard so it can be sourced independently and repeatedly.
 - `src/case_data.sh` is generated data (Unicode case mapping) produced by `tools/gen_case.py`; regenerate it with `make case-data`, never edit it by hand. The data is pinned to Unicode 15.0.0: the generator refuses to run if the Python interpreter embeds a different Unicode version, so the data never changes silently. Following a new Unicode version is a deliberate act (update the pin in `tools/gen_case.py` and regenerate).
+- Internal helpers use the `_poshli_str_` prefix (for example `_poshli_str_case_map`) and are never part of the public API. They must not appear in the user-facing API reference or in `README.md`; their names belong to the sources, tests and this internal documentation.
 - `poshli.sh` is the generated Core bundle. It is produced by the Makefile from the module list in `BUNDLE_SOURCES`; never edit it by hand.
 - Bundles are concatenations, not loaders. Do not introduce relative-path sourcing (`. ./src/num.sh`): it depends on the current working directory and breaks installation and vendoring. POSIX shell also lacks a portable way to resolve the directory of a sourced file.
 - New general-purpose modules belong in `src/` and are added to `BUNDLE_SOURCES`.
