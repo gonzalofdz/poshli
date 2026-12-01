@@ -113,7 +113,13 @@ _test_shim_awk() {
 		PATH="$_test_shim_dir:$PATH"
 		export PATH
 		case "$(command -v awk)" in
-		"$_test_shim_dir/awk") return 0 ;;
+		"$_test_shim_dir/awk")
+			# A shell may report the PATH entry but still execute a hashed
+			# command. Probe with a mode that must fail before trusting it.
+			if ! POSHLI_TEST_AWK_MODE=fail awk 'BEGIN { exit 0 }' >/dev/null 2>&1; then
+				return 0
+			fi
+			;;
 		esac
 	fi
 	# In-process fallback: also the normal path for BusyBox applets, and
@@ -143,7 +149,11 @@ _test_shim_od() {
 		PATH="$_test_shim_dir:$PATH"
 		export PATH
 		case "$(command -v od)" in
-		"$_test_shim_dir/od") return 0 ;;
+		"$_test_shim_dir/od")
+			if ! POSHLI_TEST_OD_MODE=fail od -A n -t u1 </dev/null >/dev/null 2>&1; then
+				return 0
+			fi
+			;;
 		esac
 	fi
 	# shellcheck disable=SC2317  # invoked indirectly by the library
@@ -172,7 +182,11 @@ _test_shim_wc() {
 		PATH="$_test_shim_dir:$PATH"
 		export PATH
 		case "$(command -v wc)" in
-		"$_test_shim_dir/wc") return 0 ;;
+		"$_test_shim_dir/wc")
+			if ! POSHLI_TEST_WC_MODE=fail wc -c </dev/null >/dev/null 2>&1; then
+				return 0
+			fi
+			;;
 		esac
 	fi
 	# shellcheck disable=SC2317  # invoked indirectly by the library
