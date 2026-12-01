@@ -46,7 +46,7 @@ str_trim() {
 	unset _poshli_str_trim_value
 }
 
-_poshli_case_map() {
+_poshli_str_case_map() {
 #	Prints the second argument converted to lower or upper case, as
 #	selected by the first argument.
 #
@@ -68,17 +68,17 @@ _poshli_case_map() {
 #	every locale, shell and awk implementation.
 #
 #	Example of use:
-#	LOWER=$(_poshli_case_map lower "HELLO")
+#	LOWER=$(_poshli_str_case_map lower "HELLO")
 #
 	if [ -z "${_POSHLI_CASE_LOADED+x}" ]; then
 		printf '%s\n' "poshli: str_$1: case mapping data not loaded (source src/case_data.sh)" >&2
 		return 1
 	fi
 	case "$1" in
-	lower) _poshli_case_map_table="$_POSHLI_CASE_LOWER" ;;
-	upper) _poshli_case_map_table="$_POSHLI_CASE_UPPER" ;;
+	lower) _poshli_str_case_map_table="$_POSHLI_CASE_LOWER" ;;
+	upper) _poshli_str_case_map_table="$_POSHLI_CASE_UPPER" ;;
 	*)
-		unset _poshli_case_map_table
+		unset _poshli_str_case_map_table
 		return 2
 		;;
 	esac
@@ -88,16 +88,16 @@ _poshli_case_map() {
 	#	ASCII: numbers, table records and octal escape text. The
 	#	whole result is buffered and printed only on success, so a
 	#	failed call prints nothing.
-	_poshli_case_map_od=$(printf '%s' "$2" | LC_ALL=C od -A n -v -t u1) || {
-		unset _poshli_case_map_table _poshli_case_map_od
+	_poshli_str_case_map_od=$(printf '%s' "$2" | LC_ALL=C od -A n -v -t u1) || {
+		unset _poshli_str_case_map_table _poshli_str_case_map_od
 		printf '%s\n' "poshli: str_$1: could not read input bytes" >&2
 		return 1
 	}
-	_poshli_case_map_out=$(
+	_poshli_str_case_map_out=$(
 		{
-			printf '%s\n' "$_poshli_case_map_table"
+			printf '%s\n' "$_poshli_str_case_map_table"
 			printf '!\n'
-			printf '%s\n' "$_poshli_case_map_od"
+			printf '%s\n' "$_poshli_str_case_map_od"
 		} | LC_ALL=C awk '
 			function hex2dec(s,   i, n, c) {
 				n = 0
@@ -211,15 +211,15 @@ _poshli_case_map() {
 			}
 		'
 	) || {
-		unset _poshli_case_map_table _poshli_case_map_out _poshli_case_map_od
+		unset _poshli_str_case_map_table _poshli_str_case_map_out _poshli_str_case_map_od
 		printf '%s\n' "poshli: str_$1: input is not valid UTF-8" >&2
 		return 1
 	}
-	printf '%b\n' "$_poshli_case_map_out" || {
-		unset _poshli_case_map_table _poshli_case_map_out _poshli_case_map_od
+	printf '%b\n' "$_poshli_str_case_map_out" || {
+		unset _poshli_str_case_map_table _poshli_str_case_map_out _poshli_str_case_map_od
 		return 1
 	}
-	unset _poshli_case_map_table _poshli_case_map_out _poshli_case_map_od
+	unset _poshli_str_case_map_table _poshli_str_case_map_out _poshli_str_case_map_od
 }
 
 str_lower() {
@@ -242,7 +242,7 @@ str_lower() {
 		printf '%s\n' "" || return 1
 		return 0
 	fi
-	_poshli_case_map lower "$1"
+	_poshli_str_case_map lower "$1"
 }
 
 str_upper() {
@@ -264,7 +264,7 @@ str_upper() {
 		printf '%s\n' "" || return 1
 		return 0
 	fi
-	_poshli_case_map upper "$1"
+	_poshli_str_case_map upper "$1"
 }
 
 str_starts_with() {
@@ -495,5 +495,191 @@ str_replace() {
 		return 1
 	}
 	unset _poshli_str_replace_search _poshli_str_replace_replacement _poshli_str_replace_str _poshli_str_replace_out _poshli_str_replace_prefix _poshli_str_replace_rest
+}
+
+str_remove_prefix() {
+#	Prints the first argument with the leading second argument removed
+#	when it is present, and unchanged otherwise.
+#
+#	The match is literal and case-sensitive: characters such as * and ?
+#	in the prefix are not pattern metacharacters. An empty prefix leaves
+#	the string unchanged. The function preserves every byte it receives
+#	and does not validate UTF-8.
+#
+#	Returns:
+#		0 on success
+#		1 if the result cannot be written
+#		2 if fewer than two arguments are passed
+#
+#	Example of use:
+#	REST=$(str_remove_prefix "https://example.com" "https://")
+#
+	[ $# -ge 2 ] || return 2
+	printf '%s\n' "${1#"$2"}" || return 1
+}
+
+str_remove_suffix() {
+#	Prints the first argument with the trailing second argument removed
+#	when it is present, and unchanged otherwise.
+#
+#	The match is literal and case-sensitive: characters such as * and ?
+#	in the suffix are not pattern metacharacters. An empty suffix leaves
+#	the string unchanged. The function preserves every byte it receives
+#	and does not validate UTF-8.
+#
+#	Returns:
+#		0 on success
+#		1 if the result cannot be written
+#		2 if fewer than two arguments are passed
+#
+#	Example of use:
+#	BASE=$(str_remove_suffix "archive.tar.gz" ".gz")
+#
+	[ $# -ge 2 ] || return 2
+	printf '%s\n' "${1%"$2"}" || return 1
+}
+
+str_repeat() {
+#	Prints the first argument repeated as many times as the second
+#	argument requests.
+#
+#	The count is a decimal natural number with optional leading zeros,
+#	in the range 0..100000. Zero and an empty string both print an
+#	empty line. A count above the limit returns 1 with a diagnostic,
+#	because larger results are not practical in a POSIX shell loop;
+#	use awk or head(1) to generate large data.
+#
+#	The implementation uses binary doubling: the time and the memory
+#	grow with the size of the result, not with the square of the count.
+#	A simple append loop would make large counts unusable. The count is
+#	normalized before any arithmetic because some shells interpret
+#	leading-zero numbers as octal in $((...)). Every byte of the
+#	argument is preserved; the function does not validate UTF-8.
+#
+#	Returns:
+#		0 on success
+#		1 if the count is invalid or out of range, or the result cannot
+#		  be written (no partial output for a count error)
+#		2 if fewer than two arguments are passed
+#
+#	Example of use:
+#	RULE=$(str_repeat "-" 40)
+#
+	[ $# -ge 2 ] || return 2
+	case "$2" in
+	'' | *[!0123456789]*) return 1 ;;
+	esac
+	_poshli_str_repeat_count=$2
+	_poshli_str_repeat_count=${_poshli_str_repeat_count#"${_poshli_str_repeat_count%%[!0]*}"}
+	[ -n "$_poshli_str_repeat_count" ] || _poshli_str_repeat_count=0
+	#	A seven-digit count is always above the limit, and rejecting it
+	#	before the numeric test avoids overflow on long inputs.
+	case "$_poshli_str_repeat_count" in
+	???????*)
+		printf 'poshli: str_repeat: count out of range (0..100000)\n' >&2
+		unset _poshli_str_repeat_count
+		return 1
+		;;
+	esac
+	if [ "$_poshli_str_repeat_count" -gt 100000 ]; then
+		printf 'poshli: str_repeat: count out of range (0..100000)\n' >&2
+		unset _poshli_str_repeat_count
+		return 1
+	fi
+	_poshli_str_repeat_chunk=$1
+	_poshli_str_repeat_out=''
+	while [ "$_poshli_str_repeat_count" -gt 0 ]; do
+		if [ $((_poshli_str_repeat_count % 2)) -eq 1 ]; then
+			_poshli_str_repeat_out=${_poshli_str_repeat_out}${_poshli_str_repeat_chunk}
+		fi
+		_poshli_str_repeat_count=$((_poshli_str_repeat_count / 2))
+		if [ "$_poshli_str_repeat_count" -gt 0 ]; then
+			_poshli_str_repeat_chunk=${_poshli_str_repeat_chunk}${_poshli_str_repeat_chunk}
+		fi
+	done
+	printf '%s\n' "$_poshli_str_repeat_out" || {
+		unset _poshli_str_repeat_count _poshli_str_repeat_chunk _poshli_str_repeat_out
+		return 1
+	}
+	unset _poshli_str_repeat_count _poshli_str_repeat_chunk _poshli_str_repeat_out
+}
+
+str_join() {
+#	Prints the arguments after the first joined by the first argument.
+#
+#	The first argument is the separator; every remaining argument is an
+#	item. With no items the function prints an empty line. Empty items
+#	are preserved, so str_join "," "" "" prints a single comma. The
+#	function preserves every byte it receives and does not validate
+#	UTF-8; items may contain newlines.
+#
+#	Returns:
+#		0 on success
+#		1 if the result cannot be written
+#		2 if no separator is passed
+#
+#	Example of use:
+#	LIST=$(str_join ", " "one" "two" "three")
+#
+	[ $# -ge 1 ] || return 2
+	_poshli_str_join_sep=$1
+	shift
+	_poshli_str_join_out=''
+	_poshli_str_join_first=1
+	for _poshli_str_join_item in "$@"; do
+		if [ "$_poshli_str_join_first" -eq 1 ]; then
+			_poshli_str_join_out=$_poshli_str_join_item
+			_poshli_str_join_first=0
+		else
+			_poshli_str_join_out=${_poshli_str_join_out}${_poshli_str_join_sep}${_poshli_str_join_item}
+		fi
+	done
+	printf '%s\n' "$_poshli_str_join_out" || {
+		unset _poshli_str_join_sep _poshli_str_join_out _poshli_str_join_first _poshli_str_join_item
+		return 1
+	}
+	unset _poshli_str_join_sep _poshli_str_join_out _poshli_str_join_first _poshli_str_join_item
+}
+
+str_quote() {
+#	Prints the argument as a single POSIX shell word.
+#
+#	The result is wrapped in single quotes and every embedded single
+#	quote is encoded as '\''. It is a valid shell word, but not
+#	necessarily the shortest encoding: a quote at the beginning or the
+#	end can leave redundant empty quotes. Evaluating the result as one
+#	word recovers the original bytes exactly, including spaces, tabs,
+#	newlines and shell metacharacters. The function preserves every
+#	byte it receives and does not validate UTF-8. NUL cannot appear in
+#	a shell argument.
+#
+#	This function only quotes data; it does not validate it and does not
+#	make arbitrary text safe to run in any context other than as one
+#	shell word.
+#
+#	Returns:
+#		0 on success, including the empty string and the no-argument case
+#		1 if the result cannot be written
+#
+#	Example of use:
+#	SAFE=$(str_quote "$USER_INPUT")
+#
+	if [ $# -eq 0 ]; then
+		printf "''\n" || return 1
+		return 0
+	fi
+	_poshli_str_quote_rest=$1
+	_poshli_str_quote_out="'"
+	while case "$_poshli_str_quote_rest" in *"'"*) true ;; *) false ;; esac; do
+		_poshli_str_quote_prefix=${_poshli_str_quote_rest%%"'"*}
+		_poshli_str_quote_out="${_poshli_str_quote_out}${_poshli_str_quote_prefix}'\\''"
+		_poshli_str_quote_rest=${_poshli_str_quote_rest#"${_poshli_str_quote_prefix}"\'}
+	done
+	_poshli_str_quote_out="${_poshli_str_quote_out}${_poshli_str_quote_rest}'"
+	printf '%s\n' "$_poshli_str_quote_out" || {
+		unset _poshli_str_quote_rest _poshli_str_quote_out _poshli_str_quote_prefix
+		return 1
+	}
+	unset _poshli_str_quote_rest _poshli_str_quote_out _poshli_str_quote_prefix
 }
 fi

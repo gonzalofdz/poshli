@@ -344,6 +344,138 @@ res=$(str_replace "?" "!" "what? really?"); assert_eq "what! really!" "$res" "st
 res=$(str_replace "foo" "bar" "hello world"); assert_eq "hello world" "$res" "str_replace: pattern not found"
 res=$(str_replace "" "x" "hello"); assert_eq "hello" "$res" "str_replace: empty search"
 
+# Extra arguments are ignored by the single-string transformers; this is part
+# of their documented behavior.
+res=$(str_trim "  a  " ignored); assert_eq "a" "$res" "str_trim: ignores extra arguments"
+res=$(str_len "abc" ignored); assert_eq "3" "$res" "str_len: ignores extra arguments"
+
+# str_remove_prefix
+res=$(str_remove_prefix "https://example.com" "https://"); assert_eq "example.com" "$res" "str_remove_prefix: URL scheme"
+res=$(str_remove_prefix "foobar" "foo"); assert_eq "bar" "$res" "str_remove_prefix: prefix"
+res=$(str_remove_prefix "foobar" "bar"); assert_eq "foobar" "$res" "str_remove_prefix: absent prefix"
+res=$(str_remove_prefix "foobar" ""); assert_eq "foobar" "$res" "str_remove_prefix: empty prefix"
+res=$(str_remove_prefix "foo" "foo"); assert_eq "" "$res" "str_remove_prefix: full match"
+res=$(str_remove_prefix "a*b[c]?d" "a*"); assert_eq "b[c]?d" "$res" "str_remove_prefix: literal metacharacters"
+res=$(str_remove_prefix "-n-abc" "-n-"); assert_eq "abc" "$res" "str_remove_prefix: leading hyphen"
+res=$(str_remove_prefix "a\\b" "a\\"); assert_eq 'b' "$res" "str_remove_prefix: backslash"
+_str_prefix_newline=$(printf 'head\nbody')
+res=$(str_remove_prefix "$_str_prefix_newline" "head
+"); assert_eq "body" "$res" "str_remove_prefix: prefix with newline"
+unset _str_prefix_newline
+res=$(str_remove_prefix "foo"); assert_status 2 $? "str_remove_prefix: missing prefix returns 2"; assert_eq "" "$res" "str_remove_prefix: missing prefix prints nothing"
+res=$(str_remove_prefix); assert_status 2 $? "str_remove_prefix: no arguments returns 2"
+
+# str_remove_suffix
+res=$(str_remove_suffix "archive.tar.gz" ".gz"); assert_eq "archive.tar" "$res" "str_remove_suffix: compound extension"
+res=$(str_remove_suffix "script.sh" ".sh"); assert_eq "script" "$res" "str_remove_suffix: extension"
+res=$(str_remove_suffix "foobar" "bar"); assert_eq "foo" "$res" "str_remove_suffix: suffix"
+res=$(str_remove_suffix "foobar" "foo"); assert_eq "foobar" "$res" "str_remove_suffix: absent suffix"
+res=$(str_remove_suffix "foobar" ""); assert_eq "foobar" "$res" "str_remove_suffix: empty suffix"
+res=$(str_remove_suffix "foo" "foo"); assert_eq "" "$res" "str_remove_suffix: full match"
+res=$(str_remove_suffix "a*b[c]?d" "[c]?d"); assert_eq "a*b" "$res" "str_remove_suffix: literal metacharacters"
+res=$(str_remove_suffix "abc-n" "-n"); assert_eq "abc" "$res" "str_remove_suffix: leading hyphen in suffix"
+res=$(str_remove_suffix 'a\b' '\b'); assert_eq 'a' "$res" "str_remove_suffix: backslash"
+res=$(str_remove_suffix "foo"); assert_status 2 $? "str_remove_suffix: missing suffix returns 2"; assert_eq "" "$res" "str_remove_suffix: missing suffix prints nothing"
+res=$(str_remove_suffix); assert_status 2 $? "str_remove_suffix: no arguments returns 2"
+
+# str_repeat
+res=$(str_repeat "ab" 3); assert_eq "ababab" "$res" "str_repeat: three repetitions"
+res=$(str_repeat "ab" 1); assert_eq "ab" "$res" "str_repeat: one repetition"
+res=$(str_repeat "ab" 0); assert_eq "" "$res" "str_repeat: zero repetitions"
+res=$(str_repeat "" 5); assert_eq "" "$res" "str_repeat: empty string"
+res=$(str_repeat "ab" 0002); assert_eq "abab" "$res" "str_repeat: leading zeros"
+res=$(str_repeat "ab" 08); assert_eq "abababababababab" "$res" "str_repeat: leading zero is not octal"
+res=$(str_repeat "ab" 000); assert_eq "" "$res" "str_repeat: all-zero count"
+res=$(str_repeat "á" 3); assert_eq "ááá" "$res" "str_repeat: preserves multibyte UTF-8"
+res=$(str_repeat "a" 100000); assert_status 0 $? "str_repeat: maximum count succeeds"
+res=$(str_len_bytes "$res"); assert_eq "100000" "$res" "str_repeat: maximum count produces 100000 bytes"
+res=$(str_repeat "ab"); assert_status 2 $? "str_repeat: missing count returns 2"
+res=$(str_repeat); assert_status 2 $? "str_repeat: no arguments returns 2"
+res=$(str_repeat "ab" -1); assert_status 1 $? "str_repeat: negative count returns 1"
+res=$(str_repeat "ab" +2); assert_status 1 $? "str_repeat: signed count returns 1"
+res=$(str_repeat "ab" 1a); assert_status 1 $? "str_repeat: non-numeric count returns 1"
+res=$(str_repeat "ab" ""); assert_status 1 $? "str_repeat: empty count returns 1"
+res=$(str_repeat "ab" 100001 2>/dev/null); assert_status 1 $? "str_repeat: count above limit returns 1"; assert_eq "" "$res" "str_repeat: count above limit prints nothing"
+res=$(str_repeat "ab" 999999 2>/dev/null); assert_status 1 $? "str_repeat: six-digit count above limit returns 1"
+err=$(str_repeat "ab" 100001 2>&1 >/dev/null); assert_eq "poshli: str_repeat: count out of range (0..100000)" "$err" "str_repeat: out-of-range diagnostic"
+unset err
+
+# str_join
+res=$(str_join "," "a" "b" "c"); assert_eq "a,b,c" "$res" "str_join: comma"
+res=$(str_join ", " "one" "two" "three"); assert_eq "one, two, three" "$res" "str_join: separator with space"
+res=$(str_join "" "a" "b" "c"); assert_eq "abc" "$res" "str_join: empty separator"
+res=$(str_join "," "a b" "c d"); assert_eq "a b,c d" "$res" "str_join: preserves spaces in items"
+res=$(str_join "," "" ""); assert_eq "," "$res" "str_join: preserves empty items"
+res=$(str_join ","); assert_eq "" "$res" "str_join: no items prints an empty line"
+res=$(str_join "," ""); assert_eq "" "$res" "str_join: one empty item prints an empty line"
+res=$(str_join "%s" "a" "b"); assert_eq "a%sb" "$res" "str_join: separator with printf conversion text"
+res=$(str_join "," "$(printf 'a\nb')" "c"); assert_eq "$(printf 'a\nb,c')" "$res" "str_join: preserves newlines in items"
+res=$(str_join); assert_status 2 $? "str_join: missing separator returns 2"; assert_eq "" "$res" "str_join: missing separator prints nothing"
+
+# str_quote
+res=$(str_quote "plain"); assert_eq "'plain'" "$res" "str_quote: plain word"
+res=$(str_quote "it's"); assert_eq "'it'\\''s'" "$res" "str_quote: embedded single quote"
+res=$(str_quote ""); assert_eq "''" "$res" "str_quote: empty string"
+res=$(str_quote); assert_eq "''" "$res" "str_quote: no argument is the empty string"
+res=$(str_quote "-n"); assert_eq "'-n'" "$res" "str_quote: leading hyphen"
+res=$(str_quote "$_str_combining"); assert_eq "'$_str_combining'" "$res" "str_quote: combining sequence"
+
+# The quoted word must parse as exactly one POSIX shell word and evaluate to
+# the exact original bytes, including trailing newlines. The script is written
+# to a temporary file because interpolating the quoted word into a double-quoted
+# sh -c string would break on embedded double quotes. The comparison uses od,
+# never $(...), so trailing LF bytes are preserved.
+_str_quote_roundtrip() {
+	_str_quote_rt_input=$1
+	_str_quote_rt_rc=0
+	_str_quote_rt_quoted=$(str_quote "$_str_quote_rt_input") || _str_quote_rt_rc=1
+	_str_quote_rt_script="${TMPDIR:-/tmp}/poshli_str_quote_$$.sh"
+	_str_quote_rt_out="${TMPDIR:-/tmp}/poshli_str_quote_$$.out"
+	if [ "$_str_quote_rt_rc" -eq 0 ]; then
+		# shellcheck disable=SC2016  # generated script: $# and $1 must stay literal
+		if printf 'set -- %s\n[ "$#" -eq 1 ] || exit 1\nprintf "%%s" "$1"\n' "$_str_quote_rt_quoted" > "$_str_quote_rt_script" &&
+			sh "$_str_quote_rt_script" > "$_str_quote_rt_out"; then
+			_str_quote_rt_expected=$(printf '%s' "$_str_quote_rt_input" | LC_ALL=C od -A n -v -t u1) || _str_quote_rt_rc=1
+			_str_quote_rt_actual=$(LC_ALL=C od -A n -v -t u1 < "$_str_quote_rt_out") || _str_quote_rt_rc=1
+			[ "$_str_quote_rt_expected" = "$_str_quote_rt_actual" ] || _str_quote_rt_rc=1
+		else
+			_str_quote_rt_rc=1
+		fi
+	fi
+	rm -f "$_str_quote_rt_script" "$_str_quote_rt_out"
+	unset _str_quote_rt_input _str_quote_rt_quoted _str_quote_rt_script _str_quote_rt_out _str_quote_rt_expected _str_quote_rt_actual
+	return "$_str_quote_rt_rc"
+}
+
+_str_quote_rt_newline=$(printf 'line1\nline2\n')
+_str_quote_rt_tab=$(printf 'a\tb')
+_str_quote_rt_cr=$(printf 'a\rb')
+_str_quote_rt_backslash="trailing\\"
+# shellcheck disable=SC2016  # literal shell metacharacters fixture
+_str_quote_rt_meta='$HOME `id` \ * ? [a] ; & | #'
+_str_quote_rt_dquote='a"b'
+_str_quote_rt_squote="'leading"
+_str_quote_rt_trail="trailing'"
+_str_quote_rt_multi="a'b'c"
+
+_str_quote_roundtrip ""; assert_true $? "str_quote round-trip: empty"
+_str_quote_roundtrip "plain text"; assert_true $? "str_quote round-trip: spaces"
+_str_quote_roundtrip "-n"; assert_true $? "str_quote round-trip: leading hyphen"
+_str_quote_roundtrip "$_str_quote_rt_tab"; assert_true $? "str_quote round-trip: tab"
+_str_quote_roundtrip "$_str_quote_rt_newline"; assert_true $? "str_quote round-trip: trailing newline"
+_str_quote_roundtrip "$_str_quote_rt_cr"; assert_true $? "str_quote round-trip: carriage return"
+_str_quote_roundtrip "$_str_quote_rt_backslash"; assert_true $? "str_quote round-trip: trailing backslash"
+_str_quote_roundtrip "it's"; assert_true $? "str_quote round-trip: embedded quote"
+_str_quote_roundtrip "$_str_quote_rt_squote"; assert_true $? "str_quote round-trip: leading quote"
+_str_quote_roundtrip "$_str_quote_rt_trail"; assert_true $? "str_quote round-trip: trailing quote"
+_str_quote_roundtrip "$_str_quote_rt_multi"; assert_true $? "str_quote round-trip: multiple quotes"
+_str_quote_roundtrip "'"; assert_true $? "str_quote round-trip: only a single quote"
+_str_quote_roundtrip "''"; assert_true $? "str_quote round-trip: only two single quotes"
+_str_quote_roundtrip "$_str_quote_rt_meta"; assert_true $? "str_quote round-trip: shell metacharacters"
+_str_quote_roundtrip "$_str_quote_rt_dquote"; assert_true $? "str_quote round-trip: double quote"
+_str_quote_roundtrip "España 😀"; assert_true $? "str_quote round-trip: UTF-8"
+unset _str_quote_rt_newline _str_quote_rt_tab _str_quote_rt_cr _str_quote_rt_backslash _str_quote_rt_meta _str_quote_rt_dquote _str_quote_rt_squote _str_quote_rt_trail _str_quote_rt_multi
+
 # POSIX pipelines only report the last command's status. Functions that rely
 # on od or wc must detect a tool failure and fail closed instead of returning
 # success with an empty or partial result. The checks run in subshells so the
@@ -416,7 +548,7 @@ _str_wfail=0
 ( exec 1>&-
 	str_lower A 2>/dev/null
 	_st=$?
-	[ -z "${_poshli_case_map_table+x}${_poshli_case_map_out+x}${_poshli_case_map_od+x}" ] || _st=9
+	[ -z "${_poshli_str_case_map_table+x}${_poshli_str_case_map_out+x}${_poshli_str_case_map_od+x}" ] || _st=9
 	exit "$_st" ) || _str_wfail=$?
 _test_assert_write_failure "$_str_wfail" "str_lower: write failure returns 1 and cleans temporaries"
 
@@ -444,6 +576,68 @@ _str_wfail=0
 	exit "$_st" ) || _str_wfail=$?
 _test_assert_write_failure "$_str_wfail" "str_replace: write failure returns 1 and cleans temporaries"
 
+_str_wfail=0
+( exec 1>&-
+	str_remove_prefix "a*b" "a*" 2>/dev/null
+	_st=$?
+	exit "$_st" ) || _str_wfail=$?
+_test_assert_write_failure "$_str_wfail" "str_remove_prefix: write failure returns 1"
+
+_str_wfail=0
+( exec 1>&-
+	str_remove_suffix "a*b" "*b" 2>/dev/null
+	_st=$?
+	exit "$_st" ) || _str_wfail=$?
+_test_assert_write_failure "$_str_wfail" "str_remove_suffix: write failure returns 1"
+
+_str_wfail=0
+( exec 1>&-
+	str_repeat ab 3 2>/dev/null
+	_st=$?
+	[ -z "${_poshli_str_repeat_count+x}${_poshli_str_repeat_chunk+x}${_poshli_str_repeat_out+x}" ] || _st=9
+	exit "$_st" ) || _str_wfail=$?
+_test_assert_write_failure "$_str_wfail" "str_repeat: write failure returns 1 and cleans temporaries"
+
+_str_wfail=0
+( exec 1>&-
+	str_join , a b 2>/dev/null
+	_st=$?
+	[ -z "${_poshli_str_join_sep+x}${_poshli_str_join_out+x}${_poshli_str_join_first+x}${_poshli_str_join_item+x}" ] || _st=9
+	exit "$_st" ) || _str_wfail=$?
+_test_assert_write_failure "$_str_wfail" "str_join: write failure returns 1 and cleans temporaries"
+
+_str_wfail=0
+( exec 1>&-
+	str_quote "a'b" 2>/dev/null
+	_st=$?
+	[ -z "${_poshli_str_quote_rest+x}${_poshli_str_quote_out+x}${_poshli_str_quote_prefix+x}" ] || _st=9
+	exit "$_st" ) || _str_wfail=$?
+_test_assert_write_failure "$_str_wfail" "str_quote: write failure returns 1 and cleans temporaries"
+
+_str_wfail=0
+( exec 1>&-
+	str_quote 2>/dev/null
+	_st=$?
+	exit "$_st" ) || _str_wfail=$?
+_test_assert_write_failure "$_str_wfail" "str_quote: no-argument write failure returns 1"
+
+# Successful calls clean their temporaries.
+(
+	str_repeat ab 3 >/dev/null &&
+		[ -z "${_poshli_str_repeat_count+x}${_poshli_str_repeat_chunk+x}${_poshli_str_repeat_out+x}" ]
+)
+assert_true $? "str_repeat: success cleans temporaries"
+(
+	str_join , a b >/dev/null &&
+		[ -z "${_poshli_str_join_sep+x}${_poshli_str_join_out+x}${_poshli_str_join_first+x}${_poshli_str_join_item+x}" ]
+)
+assert_true $? "str_join: success cleans temporaries"
+(
+	str_quote "a'b" >/dev/null &&
+		[ -z "${_poshli_str_quote_rest+x}${_poshli_str_quote_out+x}${_poshli_str_quote_prefix+x}" ]
+)
+assert_true $? "str_quote: success cleans temporaries"
+
 # A failing awk that writes to stdout before exiting must not leak that
 # partial result: str_len buffers the awk output and publishes it only on
 # success.
@@ -470,23 +664,23 @@ assert_true $? "str_len: failing awk returns 1 with empty stdout"
 )
 assert_true $? "str_len_bytes: failing awk returns 1 with empty stdout"
 
-# _poshli_case_map: missing data and invalid selector must keep stdout clean.
+# _poshli_str_case_map: missing data and invalid selector must keep stdout clean.
 (
 	unset _POSHLI_CASE_LOADED
-	_out=$(_poshli_case_map lower A 2>/dev/null)
+	_out=$(_poshli_str_case_map lower A 2>/dev/null)
 	_st=$?
-	_err=$(_poshli_case_map lower A 2>&1 >/dev/null)
+	_err=$(_poshli_str_case_map lower A 2>&1 >/dev/null)
 	[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ -n "$_err" ]
 )
-assert_true $? "_poshli_case_map: missing data returns 1, empty stdout and stderr diagnostic"
+assert_true $? "_poshli_str_case_map: missing data returns 1, empty stdout and stderr diagnostic"
 
 (
-	_out=$(_poshli_case_map bogus A 2>/dev/null)
+	_out=$(_poshli_str_case_map bogus A 2>/dev/null)
 	_st=$?
-	_err=$(_poshli_case_map bogus A 2>&1 >/dev/null)
+	_err=$(_poshli_str_case_map bogus A 2>&1 >/dev/null)
 	[ "$_st" -eq 2 ] && [ -z "$_out" ] && [ -z "$_err" ]
 )
-assert_true $? "_poshli_case_map: invalid selector returns 2 silently"
+assert_true $? "_poshli_str_case_map: invalid selector returns 2 silently"
 
 # str_replace: insufficient arguments and the empty-search branch.
 (

@@ -100,6 +100,89 @@ num_is_bool() {
 	return 1
 }
 
+num_to_decimal() {
+#	Prints the decimal value of a non-negative integer written in decimal,
+#	hexadecimal (0x/0X prefix), binary (0b/0B prefix) or octal (0o/0O
+#	prefix).
+#
+#	Non-decimal forms require their prefix: bare "FF" is rejected because
+#	it is ambiguous, and "0777" is decimal 777, not octal. Digits without
+#	a prefix are always decimal. The accepted range is 0..2147483647.
+#
+#	Returns:
+#		0 on success
+#		1 if the input is invalid (silently), the value is out of range,
+#		  awk fails, or the result cannot be written (diagnostic on
+#		  stderr and no partial output for the latter three)
+#		2 if no argument is passed
+#
+#	Example of use:
+#	DEC=$(num_to_decimal "0xFF")
+#
+	[ $# -ge 1 ] || return 2
+
+	case "$1" in
+	0[xX]*)
+		num_is_hex "$1" || return 1
+		_poshli_num_to_decimal_base=16
+		_poshli_num_to_decimal_digits=${1#0[xX]}
+		;;
+	0[bB]*)
+		num_is_bin "$1" || return 1
+		_poshli_num_to_decimal_base=2
+		_poshli_num_to_decimal_digits=${1#0[bB]}
+		;;
+	0[oO]*)
+		num_is_octal "$1" || return 1
+		_poshli_num_to_decimal_base=8
+		_poshli_num_to_decimal_digits=${1#0[oO]}
+		;;
+	*)
+		num_is_natural "$1" || return 1
+		_poshli_num_to_decimal_base=10
+		_poshli_num_to_decimal_digits=$1
+		;;
+	esac
+
+	#	The digits were validated above, so awk only has to accumulate
+	#	them (no bitwise operators: POSIX awk has none). The result is
+	#	captured before printing, so a failing awk never emits partial
+	#	output. The upper bound keeps the result inside the same portable
+	#	range as num_randomize and avoids printf "%d" overflow in awk
+	#	implementations that use a 32-bit integer conversion.
+	_poshli_num_to_decimal_out=$(LC_ALL=C awk -v base="$_poshli_num_to_decimal_base" -v digits="$_poshli_num_to_decimal_digits" '
+		BEGIN {
+			n = 0
+			length_digits = length(digits)
+			for (i = 1; i <= length_digits; i++) {
+				d = index("0123456789abcdef", tolower(substr(digits, i, 1))) - 1
+				if (d < 0 || d >= base) exit 1
+				n = n * base + d
+				if (n > 2147483647) exit 3
+			}
+			printf "%d\n", n
+		}' 2>/dev/null)
+	_poshli_num_to_decimal_status=$?
+
+	if [ "$_poshli_num_to_decimal_status" -eq 3 ]; then
+		printf 'poshli: num_to_decimal: value out of range (0..2147483647)\n' >&2
+		unset _poshli_num_to_decimal_base _poshli_num_to_decimal_digits _poshli_num_to_decimal_out _poshli_num_to_decimal_status
+		return 1
+	fi
+	if [ "$_poshli_num_to_decimal_status" -ne 0 ] || ! num_is_natural "$_poshli_num_to_decimal_out"; then
+		printf 'poshli: num_to_decimal: could not convert value\n' >&2
+		unset _poshli_num_to_decimal_base _poshli_num_to_decimal_digits _poshli_num_to_decimal_out _poshli_num_to_decimal_status
+		return 1
+	fi
+
+	printf '%s\n' "$_poshli_num_to_decimal_out" || {
+		unset _poshli_num_to_decimal_base _poshli_num_to_decimal_digits _poshli_num_to_decimal_out _poshli_num_to_decimal_status
+		return 1
+	}
+	unset _poshli_num_to_decimal_base _poshli_num_to_decimal_digits _poshli_num_to_decimal_out _poshli_num_to_decimal_status
+	return 0
+}
+
 num_randomize() {
 #	Prints a random integer from 0 to one less than the given limit.
 #	The limit must be a natural number in the portable range

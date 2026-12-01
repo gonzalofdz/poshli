@@ -76,6 +76,65 @@ num_is_bool() {
 	return 1
 }
 
+num_to_decimal() {
+	[ $# -ge 1 ] || return 2
+
+	case "$1" in
+	0[xX]*)
+		num_is_hex "$1" || return 1
+		_poshli_num_to_decimal_base=16
+		_poshli_num_to_decimal_digits=${1#0[xX]}
+		;;
+	0[bB]*)
+		num_is_bin "$1" || return 1
+		_poshli_num_to_decimal_base=2
+		_poshli_num_to_decimal_digits=${1#0[bB]}
+		;;
+	0[oO]*)
+		num_is_octal "$1" || return 1
+		_poshli_num_to_decimal_base=8
+		_poshli_num_to_decimal_digits=${1#0[oO]}
+		;;
+	*)
+		num_is_natural "$1" || return 1
+		_poshli_num_to_decimal_base=10
+		_poshli_num_to_decimal_digits=$1
+		;;
+	esac
+
+	_poshli_num_to_decimal_out=$(LC_ALL=C awk -v base="$_poshli_num_to_decimal_base" -v digits="$_poshli_num_to_decimal_digits" '
+		BEGIN {
+			n = 0
+			length_digits = length(digits)
+			for (i = 1; i <= length_digits; i++) {
+				d = index("0123456789abcdef", tolower(substr(digits, i, 1))) - 1
+				if (d < 0 || d >= base) exit 1
+				n = n * base + d
+				if (n > 2147483647) exit 3
+			}
+			printf "%d\n", n
+		}' 2>/dev/null)
+	_poshli_num_to_decimal_status=$?
+
+	if [ "$_poshli_num_to_decimal_status" -eq 3 ]; then
+		printf 'poshli: num_to_decimal: value out of range (0..2147483647)\n' >&2
+		unset _poshli_num_to_decimal_base _poshli_num_to_decimal_digits _poshli_num_to_decimal_out _poshli_num_to_decimal_status
+		return 1
+	fi
+	if [ "$_poshli_num_to_decimal_status" -ne 0 ] || ! num_is_natural "$_poshli_num_to_decimal_out"; then
+		printf 'poshli: num_to_decimal: could not convert value\n' >&2
+		unset _poshli_num_to_decimal_base _poshli_num_to_decimal_digits _poshli_num_to_decimal_out _poshli_num_to_decimal_status
+		return 1
+	fi
+
+	printf '%s\n' "$_poshli_num_to_decimal_out" || {
+		unset _poshli_num_to_decimal_base _poshli_num_to_decimal_digits _poshli_num_to_decimal_out _poshli_num_to_decimal_status
+		return 1
+	}
+	unset _poshli_num_to_decimal_base _poshli_num_to_decimal_digits _poshli_num_to_decimal_out _poshli_num_to_decimal_status
+	return 0
+}
+
 num_randomize() {
 	[ $# -ge 1 ] || return 2
 	num_is_natural "$1" || return 1
@@ -1716,29 +1775,29 @@ str_trim() {
 	unset _poshli_str_trim_value
 }
 
-_poshli_case_map() {
+_poshli_str_case_map() {
 	if [ -z "${_POSHLI_CASE_LOADED+x}" ]; then
 		printf '%s\n' "poshli: str_$1: case mapping data not loaded (source src/case_data.sh)" >&2
 		return 1
 	fi
 	case "$1" in
-	lower) _poshli_case_map_table="$_POSHLI_CASE_LOWER" ;;
-	upper) _poshli_case_map_table="$_POSHLI_CASE_UPPER" ;;
+	lower) _poshli_str_case_map_table="$_POSHLI_CASE_LOWER" ;;
+	upper) _poshli_str_case_map_table="$_POSHLI_CASE_UPPER" ;;
 	*)
-		unset _poshli_case_map_table
+		unset _poshli_str_case_map_table
 		return 2
 		;;
 	esac
-	_poshli_case_map_od=$(printf '%s' "$2" | LC_ALL=C od -A n -v -t u1) || {
-		unset _poshli_case_map_table _poshli_case_map_od
+	_poshli_str_case_map_od=$(printf '%s' "$2" | LC_ALL=C od -A n -v -t u1) || {
+		unset _poshli_str_case_map_table _poshli_str_case_map_od
 		printf '%s\n' "poshli: str_$1: could not read input bytes" >&2
 		return 1
 	}
-	_poshli_case_map_out=$(
+	_poshli_str_case_map_out=$(
 		{
-			printf '%s\n' "$_poshli_case_map_table"
+			printf '%s\n' "$_poshli_str_case_map_table"
 			printf '!\n'
-			printf '%s\n' "$_poshli_case_map_od"
+			printf '%s\n' "$_poshli_str_case_map_od"
 		} | LC_ALL=C awk '
 			function hex2dec(s,   i, n, c) {
 				n = 0
@@ -1845,15 +1904,15 @@ _poshli_case_map() {
 			}
 		'
 	) || {
-		unset _poshli_case_map_table _poshli_case_map_out _poshli_case_map_od
+		unset _poshli_str_case_map_table _poshli_str_case_map_out _poshli_str_case_map_od
 		printf '%s\n' "poshli: str_$1: input is not valid UTF-8" >&2
 		return 1
 	}
-	printf '%b\n' "$_poshli_case_map_out" || {
-		unset _poshli_case_map_table _poshli_case_map_out _poshli_case_map_od
+	printf '%b\n' "$_poshli_str_case_map_out" || {
+		unset _poshli_str_case_map_table _poshli_str_case_map_out _poshli_str_case_map_od
 		return 1
 	}
-	unset _poshli_case_map_table _poshli_case_map_out _poshli_case_map_od
+	unset _poshli_str_case_map_table _poshli_str_case_map_out _poshli_str_case_map_od
 }
 
 str_lower() {
@@ -1861,7 +1920,7 @@ str_lower() {
 		printf '%s\n' "" || return 1
 		return 0
 	fi
-	_poshli_case_map lower "$1"
+	_poshli_str_case_map lower "$1"
 }
 
 str_upper() {
@@ -1869,7 +1928,7 @@ str_upper() {
 		printf '%s\n' "" || return 1
 		return 0
 	fi
-	_poshli_case_map upper "$1"
+	_poshli_str_case_map upper "$1"
 }
 
 str_starts_with() {
@@ -2059,6 +2118,95 @@ str_replace() {
 		return 1
 	}
 	unset _poshli_str_replace_search _poshli_str_replace_replacement _poshli_str_replace_str _poshli_str_replace_out _poshli_str_replace_prefix _poshli_str_replace_rest
+}
+
+str_remove_prefix() {
+	[ $# -ge 2 ] || return 2
+	printf '%s\n' "${1#"$2"}" || return 1
+}
+
+str_remove_suffix() {
+	[ $# -ge 2 ] || return 2
+	printf '%s\n' "${1%"$2"}" || return 1
+}
+
+str_repeat() {
+	[ $# -ge 2 ] || return 2
+	case "$2" in
+	'' | *[!0123456789]*) return 1 ;;
+	esac
+	_poshli_str_repeat_count=$2
+	_poshli_str_repeat_count=${_poshli_str_repeat_count#"${_poshli_str_repeat_count%%[!0]*}"}
+	[ -n "$_poshli_str_repeat_count" ] || _poshli_str_repeat_count=0
+	case "$_poshli_str_repeat_count" in
+	???????*)
+		printf 'poshli: str_repeat: count out of range (0..100000)\n' >&2
+		unset _poshli_str_repeat_count
+		return 1
+		;;
+	esac
+	if [ "$_poshli_str_repeat_count" -gt 100000 ]; then
+		printf 'poshli: str_repeat: count out of range (0..100000)\n' >&2
+		unset _poshli_str_repeat_count
+		return 1
+	fi
+	_poshli_str_repeat_chunk=$1
+	_poshli_str_repeat_out=''
+	while [ "$_poshli_str_repeat_count" -gt 0 ]; do
+		if [ $((_poshli_str_repeat_count % 2)) -eq 1 ]; then
+			_poshli_str_repeat_out=${_poshli_str_repeat_out}${_poshli_str_repeat_chunk}
+		fi
+		_poshli_str_repeat_count=$((_poshli_str_repeat_count / 2))
+		if [ "$_poshli_str_repeat_count" -gt 0 ]; then
+			_poshli_str_repeat_chunk=${_poshli_str_repeat_chunk}${_poshli_str_repeat_chunk}
+		fi
+	done
+	printf '%s\n' "$_poshli_str_repeat_out" || {
+		unset _poshli_str_repeat_count _poshli_str_repeat_chunk _poshli_str_repeat_out
+		return 1
+	}
+	unset _poshli_str_repeat_count _poshli_str_repeat_chunk _poshli_str_repeat_out
+}
+
+str_join() {
+	[ $# -ge 1 ] || return 2
+	_poshli_str_join_sep=$1
+	shift
+	_poshli_str_join_out=''
+	_poshli_str_join_first=1
+	for _poshli_str_join_item in "$@"; do
+		if [ "$_poshli_str_join_first" -eq 1 ]; then
+			_poshli_str_join_out=$_poshli_str_join_item
+			_poshli_str_join_first=0
+		else
+			_poshli_str_join_out=${_poshli_str_join_out}${_poshli_str_join_sep}${_poshli_str_join_item}
+		fi
+	done
+	printf '%s\n' "$_poshli_str_join_out" || {
+		unset _poshli_str_join_sep _poshli_str_join_out _poshli_str_join_first _poshli_str_join_item
+		return 1
+	}
+	unset _poshli_str_join_sep _poshli_str_join_out _poshli_str_join_first _poshli_str_join_item
+}
+
+str_quote() {
+	if [ $# -eq 0 ]; then
+		printf "''\n" || return 1
+		return 0
+	fi
+	_poshli_str_quote_rest=$1
+	_poshli_str_quote_out="'"
+	while case "$_poshli_str_quote_rest" in *"'"*) true ;; *) false ;; esac; do
+		_poshli_str_quote_prefix=${_poshli_str_quote_rest%%"'"*}
+		_poshli_str_quote_out="${_poshli_str_quote_out}${_poshli_str_quote_prefix}'\\''"
+		_poshli_str_quote_rest=${_poshli_str_quote_rest#"${_poshli_str_quote_prefix}"\'}
+	done
+	_poshli_str_quote_out="${_poshli_str_quote_out}${_poshli_str_quote_rest}'"
+	printf '%s\n' "$_poshli_str_quote_out" || {
+		unset _poshli_str_quote_rest _poshli_str_quote_out _poshli_str_quote_prefix
+		return 1
+	}
+	unset _poshli_str_quote_rest _poshli_str_quote_out _poshli_str_quote_prefix
 }
 fi
 
