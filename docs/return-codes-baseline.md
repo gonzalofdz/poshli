@@ -142,4 +142,6 @@ Esta seccion amplia la instantanea historica sin reescribir las anteriores.
 
 `str_quote` no devuelve `2`: su argumento es opcional, como en `str_trim`, `str_lower`, `str_upper`, `str_len` y `str_len_bytes`.
 
-Estado (2026-11-28): Fase 6 completada y commiteada en `66d0d7a`. Las nuevas funciones estan cubiertas por **777/777** pruebas en `make test` y `make test-bundle`, y por la matriz local de **20 ejecuciones, 777/777**. El bundle esta sincronizado.
+Estado (2026-11-28): Fase 6 completada y commiteada en `66d0d7a` (documentacion en `afab95f`). Las nuevas funciones estan cubiertas por **777/777** pruebas en `make test` y `make test-bundle`, y por la matriz local de **20 ejecuciones, 777/777**. CI sobre `afab95f`: `tests` run `46615708107` (11/11 jobs) y `portability` run `46615708000` (5/5 jobs). El bundle esta sincronizado.
+
+> Nota de version (Fase 7, 2026-12-01): la decision D7-2 aprueba `0.6.0` para la release que incorpora estas seis funciones publicas. La frase historica de la seccion 8 sobre mantener `0.5.0` sigue describiendo la decision D3 del plan anterior; no se reescribe.

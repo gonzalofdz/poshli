@@ -68,23 +68,26 @@ These are deliberate design choices to keep unless new evidence and tests justif
   - [x] `src/str.sh` audit completed; `str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join` and `str_quote` incorporated and validated. `str_repeat` is capped at `0..100000` and uses binary doubling; the shared case-mapping helper is now `_poshli_str_case_map` and stays internal.
   - [x] Current suite: **777/777** in `make test` and **777/777** in `make test-bundle`; `poshli.sh` is synchronized (`make check-bundle`).
   - [x] Local validation matrix executed: **20 executions, 777/777, no failures or skips** (`dash`, `/bin/sh`, `bash --posix` × GNU awk, `mawk`, BusyBox `awk` × sources/bundle, plus BusyBox `sh` with its own `awk`).
-  - **Pending validation (availability gaps, not failures):** `ksh93`, `mksh` and BWK `original-awk` are not installed in this environment; macOS, FreeBSD, OpenBSD and NetBSD were not re-run at this suite size. Every executed configuration passed.
+  - [x] Committed as `66d0d7a` (`feat: add phase 6 numeric and string utilities`) and `afab95f` (`docs: record phase 6 contracts and validation`). CI on `afab95f`: `tests` run **46615708107** green (11/11 jobs) and `portability` run **46615708000** green (5/5 jobs).
+  - **Pending validation (availability gaps, not failures):** `ksh93`, `mksh` and BWK `original-awk` are not installed in this local environment; the `ksh93`/`mksh` dimension is covered by CI. macOS, FreeBSD, OpenBSD and NetBSD were not re-run locally at this suite size; CI covers the pinned external configurations.
 
 ## Current
 
-- [x] Recorded execution of the four prepared Linux `ksh93`/`mksh` × GNU awk/`mawk` CI jobs and external macOS/BSD portability validation (2026-11-24): runs `45401168785` and `45401168968` are green on `4cb9c14`. D-1, A1, M1, M2, M3, M4, M5, D-4 and H1–H7 are closed (2026-11-21/24); G4 is closed with local and external evidence. OpenBSD 8.0 and NetBSD 11.1 were validated on 2026-11-25 in run `45515463251` (G6).
-- [x] Fase 6 is implemented and validated locally (2026-11-28), and committed as `66d0d7a` (`feat: add phase 6 numeric and string utilities`); CI evidence for that commit is pending. The bundle is synchronized. No executed configuration failed: the missing shell/`awk` and BSD/macOS configurations are availability gaps, not validation failures.
+- [x] **Fase 7 — consolidation and release preparation (2026-12-01).** Phase 6 is committed and green in CI. Fase 7 adds the `api_inventory.sh` and `check_bashisms.sh` gates (wired into the `shellcheck` CI job and `make`), aligns the audit decisions and documentation with the implemented state, prepares version `0.6.0` and validates the Debian package. `term.sh` is deferred to Phase 8 with explicit entry conditions. The release tag and GitHub Release for `0.6.0` are intentionally withheld until explicit authorization.
 
 ## Next
 
-**Next focus: the `term.sh` module and the CLI feedback components.** Start with the minimal API design; implement only after approval.
+**Phase 8: `term.sh` and CLI feedback components — deferred, with entry conditions.** Do not start until a real consumer exists and the design below is approved.
 
-- [x] Validate OpenBSD and NetBSD with a separate job or VM (2026-11-25): OpenBSD 8.0 amd64 and NetBSD 11.1 amd64 are green in portability run `45515463251` (5/5 jobs), sources and bundle with `/bin/sh` and `bash --posix`. OpenBSD: 633/633 with `/bin/sh` (2 permission skips) and 620/620 with `bash --posix` (2 permission + 13 write-failure probe skips). NetBSD: 633/633 with both shells (2 permission skips). macOS 15/26 arm64 and FreeBSD 15.1 remain validated by `45401168968`.
-- [x] Audit `src/num.sh` for generic utilities needed by future modules.
-- [x] Audit `src/str.sh` for generic utilities needed by future modules.
-- [x] Implement only the approved new utilities for `str.sh` (`str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join`, `str_quote`); the approved `num.sh` utility (`num_to_decimal`) is already implemented.
-- [ ] Design the minimal API for `term.sh`.
-- [ ] Implement `term.sh`.
+- [ ] **Phase 8 entry conditions for `term.sh`:**
+  - a concrete consumer in the repository that requires terminal feedback;
+  - deterministic modes (`auto`/`always`/`never`) and documented precedence for `TERM`, `NO_COLOR` and `[ -t 1 ]`;
+  - a portable test strategy for the TTY branch (pty via Linux `script`, with documented BSD/macOS differences) plus forced non-TTY coverage;
+  - no global traps installed by the library; a documented lifecycle for spinners and cleanup;
+  - distribution as a separate optional bundle, not in the Core bundle;
+  - explicit terminal-dependency classification in the README dependency table.
+- [ ] Design the minimal API for `term.sh` (only after the entry conditions are met).
+- [ ] Implement `term.sh` as an optional bundle.
 - [ ] Add simple CLI feedback components: spinners, animated indicators, progress, line updates, basic success/error/warning states.
 
 ## Later
