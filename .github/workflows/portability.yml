@@ -21,11 +21,12 @@ jobs:
   macos:
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
-        os:
-          - macos-15
-          - macos-26
+        include:
+          - os: macos-15-intel
+            arch: x86_64
+          - os: macos-26
+            arch: arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -47,6 +48,10 @@ jobs:
       - name: Verify toolchain
         run: |
           set -e
+          [ "$(uname -m)" = "${{ matrix.arch }}" ] || {
+            echo "expected ${{ matrix.arch }}, got $(uname -m)" >&2
+            exit 1
+          }
           /bin/sh -c 'case "${BASH_VERSION:-none}" in 3.2.*) ;; *) echo "expected bash 3.2 for /bin/sh, got ${BASH_VERSION:-none}" >&2; exit 1 ;; esac'
           awk --version 2>&1 | grep -q 'awk version' || {
             echo 'expected BWK awk (one true awk)' >&2
