@@ -12,7 +12,8 @@
 - **Self-contained bundle**: Distributed as a single file (`poshli.sh`) ready for direct inclusion or project vendoring.
 - **Predictable return codes**: Boolean predicates return `0` (true) or `1` (false), and never return `2`; an absent, empty, or invalid input is treated as false when the predicate can answer the question. Operational functions return `1` when the input is invalid or the operation cannot be performed correctly, and may return `2` for invalid usage, such as a missing mandatory argument.
 - **Unicode-aware helpers**: `str_len` counts Unicode code points in valid UTF-8 independently of the locale and rejects invalid UTF-8. `str_lower`/`str_upper` apply Unicode case mapping (Latin, Greek and Cyrillic guaranteed) with data generated into the library itself, so the result is identical in every locale and shell and cannot vary between conforming `awk` implementations (see [Testing](#testing) for the `awk` implementations actually verified); valid code points without a mapping (emoji, CJK, symbols) are preserved unchanged and invalid UTF-8 is rejected with status `1`.
-- **Minimal dependencies (POSIX-first)**: Built around the POSIX shell and standard POSIX utilities (`od`, `awk`, `wc`) following the [Dependency Policy](#dependency-policy). No non-POSIX tool is needed at runtime: Base64 encoding and decoding are implemented with `od`, `wc`, `awk` and the shell `printf`, without the external `base64` command. Case mapping works over numeric code points with data generated at development time (Python is a development-only tool): the runtime needs no Unicode database, no extra tool, and no Unicode-aware `awk`.
+- **Runtime preflight**: `system_is_root`, `system_has_command` and `system_tmpdir` cover effective privilege, command availability and a validated temporary-directory base. They do not report system information, manage services or create temporary files.
+- **Minimal dependencies (POSIX-first)**: Built around the POSIX shell and standard POSIX utilities (`od`, `awk`, `wc`, `id`) following the [Dependency Policy](#dependency-policy). No non-POSIX tool is needed at runtime: Base64 encoding and decoding are implemented with `od`, `wc`, `awk` and the shell `printf`, without the external `base64` command. Case mapping works over numeric code points with data generated at development time (Python is a development-only tool): the runtime needs no Unicode database, no extra tool, and no Unicode-aware `awk`.
 
 ---
 
@@ -92,7 +93,7 @@ In any standard POSIX shell script, source the library using the dot (`.`) comma
 
 > **Note on Namespaces**: POSHLI exports namespaced functions (`str_trim`, `fs_is_file`, `encoding_base64_encode`, ...) into the shell's global function table for maximum ease of use. The module prefixes keep collisions unlikely, but ensure your scripts do not define conflicting function names.
 
-> **Modular sources**: The `src/` directory contains the individual modules (`core.sh`, `num.sh`, `fs.sh`, `case_data.sh`, `str.sh`, `encoding.sh`). Each module is self-contained and can be sourced on its own during development (`str.sh` needs `src/case_data.sh` for `str_lower`/`str_upper`), but the supported distribution format is the generated `poshli.sh` bundle.
+> **Modular sources**: The `src/` directory contains the individual modules (`core.sh`, `num.sh`, `fs.sh`, `system.sh`, `case_data.sh`, `str.sh`, `encoding.sh`). Each module is self-contained and can be sourced on its own during development (`str.sh` needs `src/case_data.sh` for `str_lower`/`str_upper`), but the supported distribution format is the generated `poshli.sh` bundle.
 
 ---
 
@@ -287,7 +288,7 @@ A huge, fragile, or hard-to-maintain POSIX implementation is not automatically b
 
 ### Current dependency status
 
-- **Required at runtime**: a POSIX shell and the POSIX utilities `od`, `awk` and `wc` (the test suite additionally uses `tr` and other standard tools). `od` and `wc` come from `coreutils` (Essential); `awk` is a virtual package provided by `mawk`, `gawk` or `original-awk`. The Debian package declares `Build-Depends: awk` and `Depends: mawk | gawk | original-awk`, so a provider is declared explicitly rather than assumed. No Python, Perl or Node.js dependency is introduced at runtime.
+- **Required at runtime**: a POSIX shell and the POSIX utilities `od`, `awk`, `wc` and `id` (the test suite additionally uses `tr` and other standard tools). `id` is used only by `system_is_root`; the rest of the library does not invoke it. `od`, `wc` and `id` come from `coreutils` (Essential); `awk` is a virtual package provided by `mawk`, `gawk` or `original-awk`. The Debian package declares `Build-Depends: awk` and `Depends: mawk | gawk | original-awk`, so a provider is declared explicitly rather than assumed. No Python, Perl or Node.js dependency is introduced at runtime.
 - **Non-POSIX exceptions (level 4)**: none at runtime. `encoding_base64_encode`/`encoding_base64_decode` are implemented with `od`, `wc`, `awk` and the shell `printf`; the external `base64` command (not specified by POSIX) is not used; see [Encoding](#4-encoding-encodingsh).
 - **Development only**: Python 3 generates the case-mapping data (`tools/gen_case.py`); it is never a runtime dependency. The generated data is derived from the Unicode Character Database, Unicode 15.0.0, under the Unicode License Agreement - Data Files and Software (2016) (`Unicode-DFS-2016`).
 
@@ -303,6 +304,9 @@ Every public function is classified with the [dependency levels](#dependency-lev
 | `num_randomize <limit>` | 2 | `awk` (`srand`, `rand`, `int`) | Randomness comes from the `awk` implementation's PRNG (see the note below). Indirect: `num_is_natural` (level 1). |
 | `fs_is_file`, `fs_is_dir`, `fs_is_readable`, `fs_is_writable`, `fs_is_exec`, `fs_is_empty_file` | 1 | none | Pure POSIX shell (`test`). |
 | `fs_is_plain_text` | 2 | `od`, `awk` | Also `test` (level 1). Documented byte heuristic; see [Filesystem](#2-filesystem-fssh). |
+| `system_is_root` | 2 | `id` | Uses `id -u` (level 2); fails closed when `id` cannot be queried. It does not use `$EUID` or `whoami`. |
+| `system_has_command` | 1 | none | Shell builtin `command -v`; resolves external commands, builtins, functions and aliases, without executing them. |
+| `system_tmpdir` | 1 | none | `test` (level 1). Validates `TMPDIR` or `/tmp`; it does not create files or directories. |
 | `str_empty`, `str_trim`, `str_starts_with`, `str_ends_with`, `str_contains`, `str_replace`, `str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join`, `str_quote` | 1 | none | Pure POSIX shell (`test`, `case`, parameter expansion, `printf`, `shift`). |
 | `str_lower`, `str_upper` | 2 | `od`, `awk`, shell `printf` | Implemented by a private internal helper; the mapping data (`src/case_data.sh`) is embedded in the library, not an external dependency. |
 | `str_len` | 2 | `od`, `awk` | UTF-8 validation and code-point counting over byte numbers. |
@@ -426,6 +430,24 @@ The external `base64` command is **not** used: it is not specified by POSIX and 
 
 ---
 
+### 5. Runtime Environment (`system.sh`)
+
+The module provides the small set of preflight primitives an application needs before doing its work: effective privilege, command availability and a usable temporary directory. It is deliberately **not** a system-information module: it does not report the operating system, distribution, architecture, hardware, users, services or arbitrary environment variables.
+
+| Function | Description |
+| :--- | :--- |
+| `system_is_root` | Returns 0 if the effective user ID is 0 (root), and 1 otherwise, including when `id` cannot be queried. It uses the POSIX utility `id -u`; it does not use `$EUID` or `whoami`. Silent predicate. |
+| `system_has_command <name>` | Returns 0 if the command word is resolvable through the POSIX `command -v` interface, and 1 otherwise. A missing argument, an empty argument and an argument starting with `-` are false. It resolves external commands, builtins, functions and aliases, and never executes the command. The status of `command -v` is normalized to exactly 0 or 1 (a missing command may make `command -v` return 127). Reserved words such as `if` or `while` are not a supported use case. Silent predicate. |
+| `system_tmpdir` | Prints a usable temporary directory path on one line. A non-empty `TMPDIR` is used only when it is an absolute path to a directory with write and search permissions; an empty or unset `TMPDIR` falls back to `/tmp`, which must also be usable. A non-empty but invalid `TMPDIR` is not silently replaced by `/tmp`. Paths containing LF or CR are rejected. Returns 0 on success; returns 1 with a diagnostic on stderr and no stdout when no usable directory exists. It does not create files or directories, does not install traps and does not clean up; those remain the caller's responsibility. |
+
+*`system_is_root` and `system_has_command` are predicates and return exactly 0 or 1. `system_tmpdir` is operational and returns 0 or 1 (it has no mandatory argument, so it does not use status 2).*
+
+> **`system_tmpdir` limitations**: the function selects and validates a base directory only. There is a TOCTOU window between validation and use, and a `TMPDIR` symlink to a directory is accepted. It does not create a private directory and does not prevent symlink races during later file creation; callers must use a secure creation mechanism. A future temporary-file or temporary-directory creation function would require an explicit `mktemp` dependency decision and is deliberately not provided. On a write error the function returns 1, but because the path is written directly, partial stdout is possible; no atomic write is promised. The path is not canonicalized, and a relative `TMPDIR` is rejected as a security and predictability measure.
+>
+> **`system_is_root` limitation**: if `id` is missing or fails, the predicate returns 1 (not root). It cannot distinguish "not root" from "could not query the UID"; use `system_has_command id` when that distinction matters.
+
+---
+
 ## Unicode Support
 
 POSHLI distinguishes three concepts that are often all called "length":
@@ -517,7 +539,7 @@ fi
 
 ## Testing
 
-POSHLI includes a self-contained automated test suite that runs under standard POSIX shells and uses only standard utilities. The number of tests adapts to the environment: locale-dependent tests run only when a UTF-8 locale is available, and permission-sensitive tests are skipped when the suite runs as root. The reported total is therefore environment-dependent; the current suite contains 777 tests. The case-mapping tests are environment-independent, because `str_lower`/`str_upper` never consult the locale or any Unicode behavior of the `awk` implementation and the expectations are fixed vectors:
+POSHLI includes a self-contained automated test suite that runs under standard POSIX shells and uses only standard utilities. The number of tests adapts to the environment: locale-dependent tests run only when a UTF-8 locale is available, and permission-sensitive tests are skipped when the suite runs as root. The reported total is therefore environment-dependent; the current suite contains 831 tests. The case-mapping tests are environment-independent, because `str_lower`/`str_upper` never consult the locale or any Unicode behavior of the `awk` implementation and the expectations are fixed vectors:
 
 ```sh
 # Run test suite against modular sources (src/):
@@ -536,7 +558,7 @@ make api-inventory
 make check-bashisms
 ```
 
-> **Current validation (2026-12-01, 0.6.0):** the suite contains **777 tests** (226 `num`, 74 `fs`, 303 `str`, 151 `encoding`, 23 guards). The full suite passed **777/777** in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle; plus BusyBox 1.36.1 `sh` with its own `awk`, over sources and bundle. No failures or skips. Without a UTF-8 locale (`LC_ALL=C LANG=C`), sources and bundle passed **777/777**. A simulated-`root` run (an `id -u` shim, not a real root session) produced **775/777** with the two documented permission skips. The harness self-check with `POSHLI_TEST_PRINTF_WERR=0` records **20 skips** and **757/777**; with `=1` it runs **777/777**. `make api-inventory`, `make check-bashisms`, `tools/ci/shellcheck.sh` and `make check-bundle` pass. `ksh93`, `mksh` and BWK `original-awk` were not installed locally; CI covers `ksh93`/`mksh`. These are local measurements, not a certification of every platform. Phase 6 CI on `afab95f`: `tests` run **46615708107** green (11/11 jobs) and `portability` run **46615708000** green (5/5 jobs). Final Phase 7 CI on `c160645`: `tests` run **46621607742** green (11/11 jobs) and `portability` run **46621607674** green (5/5 jobs).
+> **Current validation (2026-12-03, 0.6.0 working tree):** the suite contains **831 tests** (226 `num`, 74 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). The full suite passed with no failures in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle (**18 executions, 831/831, no skips**), plus BusyBox 1.36.1 `sh` with its own `awk` over sources and bundle (**2 executions, 823/823, one documented `[SKIP]` per execution**: the forced UID branches of `system_is_root`, because this BusyBox build resolves `id` as an applet and ignores the PATH shim; the eight skipped assertions are not counted). Without a UTF-8 locale (`LC_ALL=C LANG=C`), sources passed **831/831**. A simulated-`root` run (an `id -u` shim, not a real root session) produced **825/825 with 4 documented skips** (the two `fs` permission checks plus the two `system_tmpdir` permission checks; the skipped assertions are not counted). The harness self-check with `POSHLI_TEST_PRINTF_WERR=0` records **21 skips** and **810/831**; with `=1` it runs **831/831**. `make api-inventory` reports 36 public functions and 7 modules; `make check-bashisms`, `tools/ci/shellcheck.sh` and `make check-bundle` pass. `ksh93`, `mksh` and BWK `original-awk` were not installed locally; CI covers `ksh93`/`mksh`. These are local measurements, not a certification of every platform. Phase 6 CI on `afab95f`: `tests` run **46615708107** green (11/11 jobs) and `portability` run **46615708000** green (5/5 jobs). Final Phase 7 CI on `c160645`: `tests` run **46621607742** green (11/11 jobs) and `portability` run **46621607674** green (5/5 jobs).
 >
 > **`awk` implementation coverage (designed vs. verified)**: the library's `awk` code uses only POSIX `awk` features and never the locale, so its results are designed not to vary between conforming `awk` implementations. The matrix was re-executed **manually on 2026-11-21** in Ubuntu 24.04 with `dash` 0.5.12-6ubuntu5, `bash` 5.2.21-2ubuntu4 (`--posix`), GNU awk 5.2.1-2ubuntu0.1, `mawk` 1.3.4.20240123-1build1 and BusyBox 1.36.1-6ubuntu3.1. Every run executed the full suite (611 tests) with **611/611 passing and no skips**:
 >

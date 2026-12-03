@@ -44,6 +44,12 @@ run_guard_test '
 assert_true $? "Scenario 1: fs.sh defines fs_is_file and does not load str"
 
 run_guard_test '
+	. ./src/system.sh
+	command -v system_is_root >/dev/null 2>&1 && [ "$_POSHLI_SYSTEM_LOADED" = "1" ] && ! command -v fs_is_file >/dev/null 2>&1
+'
+assert_true $? "Scenario 1: system.sh defines system_is_root and does not load fs"
+
+run_guard_test '
 	. ./src/case_data.sh
 	[ "$_POSHLI_CASE_LOADED" = "1" ] && [ -n "$_POSHLI_CASE_LOWER" ] && [ -n "$_POSHLI_CASE_UPPER" ] && ! command -v str_lower >/dev/null 2>&1
 '
@@ -70,6 +76,7 @@ run_guard_test '
 	[ "$_POSHLI_LOADED" = "1" ] &&
 	command -v num_is_integer >/dev/null 2>&1 &&
 	command -v fs_is_file >/dev/null 2>&1 &&
+	command -v system_is_root >/dev/null 2>&1 &&
 	command -v str_trim >/dev/null 2>&1 &&
 	command -v encoding_base64_encode >/dev/null 2>&1
 '
@@ -105,6 +112,16 @@ run_guard_test '
 	command -v str_trim >/dev/null 2>&1
 '
 assert_true $? "Scenario 3: fs.sh then poshli.sh loads all functions"
+
+run_guard_test '
+	. ./src/system.sh
+	. ./poshli.sh
+	command -v num_is_integer >/dev/null 2>&1 &&
+	command -v fs_is_file >/dev/null 2>&1 &&
+	command -v system_is_root >/dev/null 2>&1 &&
+	command -v str_trim >/dev/null 2>&1
+'
+assert_true $? "Scenario 3: system.sh then poshli.sh loads all functions"
 
 run_guard_test '
 	. ./src/str.sh
@@ -152,6 +169,13 @@ assert_true $? "Scenario 4: poshli.sh then fs.sh is safe and keeps all functions
 
 run_guard_test '
 	. ./poshli.sh
+	. ./src/system.sh
+	command -v system_is_root >/dev/null 2>&1 && command -v fs_is_file >/dev/null 2>&1
+'
+assert_true $? "Scenario 4: poshli.sh then system.sh is safe and keeps all functions"
+
+run_guard_test '
+	. ./poshli.sh
 	. ./src/str.sh
 	command -v str_trim >/dev/null 2>&1 && command -v num_is_integer >/dev/null 2>&1
 '
@@ -182,6 +206,13 @@ run_guard_test '
 assert_true $? "Scenario 5: fs.sh loaded repeatedly is idempotent"
 
 run_guard_test '
+	. ./src/system.sh
+	. ./src/system.sh
+	command -v system_is_root >/dev/null 2>&1
+'
+assert_true $? "Scenario 5: system.sh loaded repeatedly is idempotent"
+
+run_guard_test '
 	. ./src/case_data.sh
 	. ./src/case_data.sh
 	[ "$_POSHLI_CASE_LOADED" = "1" ] && [ -n "$_POSHLI_CASE_LOWER" ]
@@ -209,11 +240,13 @@ run_guard_test '
 	. ./poshli.sh
 	. ./poshli.sh
 	. ./src/fs.sh
+	. ./src/system.sh
 	. ./src/str.sh
 	. ./poshli.sh
 	[ "$POSHLI_VERSION" = "0.6.0" ] &&
 	command -v num_is_integer >/dev/null 2>&1 &&
 	command -v fs_is_file >/dev/null 2>&1 &&
+	command -v system_is_root >/dev/null 2>&1 &&
 	command -v str_trim >/dev/null 2>&1
 '
 assert_true $? "Scenario 5: complex arbitrary loading sequence succeeds"

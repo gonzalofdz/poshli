@@ -299,6 +299,76 @@ fs_is_plain_text() {
 }
 fi
 
+if [ -z "${_POSHLI_SYSTEM_LOADED+x}" ]; then
+_POSHLI_SYSTEM_LOADED=1
+
+system_is_root() {
+	_poshli_system_is_root_uid=$(command id -u 2>/dev/null) || {
+		unset _poshli_system_is_root_uid
+		return 1
+	}
+	if [ "$_poshli_system_is_root_uid" = 0 ]; then
+		unset _poshli_system_is_root_uid
+		return 0
+	fi
+	unset _poshli_system_is_root_uid
+	return 1
+}
+
+system_has_command() {
+	[ $# -ge 1 ] || return 1
+	case $1 in
+	''|-*) return 1 ;;
+	esac
+	command -v "$1" >/dev/null 2>&1 || return 1
+	return 0
+}
+
+system_tmpdir() {
+	if [ -n "${TMPDIR:-}" ]; then
+		_poshli_system_tmpdir_path=$TMPDIR
+	else
+		_poshli_system_tmpdir_path=/tmp
+	fi
+
+	case $_poshli_system_tmpdir_path in
+	/*) ;;
+	*)
+		printf 'poshli: system_tmpdir: TMPDIR must be an absolute path\n' >&2
+		unset _poshli_system_tmpdir_path
+		return 1
+		;;
+	esac
+
+	case $_poshli_system_tmpdir_path in
+	*'
+'*|*"$(printf '\r')"*)
+		printf 'poshli: system_tmpdir: TMPDIR contains a line break\n' >&2
+		unset _poshli_system_tmpdir_path
+		return 1
+		;;
+	esac
+
+	if [ ! -d "$_poshli_system_tmpdir_path" ] ||
+		[ ! -w "$_poshli_system_tmpdir_path" ] ||
+		[ ! -x "$_poshli_system_tmpdir_path" ]; then
+		printf 'poshli: system_tmpdir: no usable temporary directory\n' >&2
+		unset _poshli_system_tmpdir_path
+		return 1
+	fi
+
+	if ! printf '%s\n' "$_poshli_system_tmpdir_path"; then
+		printf 'poshli: system_tmpdir: could not write result\n' >&2
+		unset _poshli_system_tmpdir_path
+		return 1
+	fi
+
+	unset _poshli_system_tmpdir_path
+	return 0
+}
+
+fi
+
 if [ -z "${_POSHLI_CASE_LOADED+x}" ]; then
 _POSHLI_CASE_LOADED=1
 

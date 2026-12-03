@@ -64,7 +64,7 @@ extract_names() {
 	grep -o '`[^`]*`' "$1" |
 		tr -d '`' |
 		sed 's/[[:space:]].*//' |
-		grep -E '^(num|str|fs|encoding)_[a-z0-9_]+$' |
+		grep -E '^(num|str|fs|encoding|system)_[a-z0-9_]+$' |
 		LC_ALL=C sort -u
 }
 
@@ -112,7 +112,7 @@ done < "$tmpdir/bundle-sources"
 
 # Each module guards itself so that repeated or partial loading is safe.
 # case_data.sh uses the CASE guard rather than its file name.
-for module in core num fs case_data str encoding; do
+for module in core num fs system case_data str encoding; do
 	case "$module" in
 	case_data) guard=CASE ;;
 	*) guard=$(printf '%s' "$module" | tr '[:lower:]' '[:upper:]') ;;

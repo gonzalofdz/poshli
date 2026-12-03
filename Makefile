@@ -10,7 +10,7 @@ PREFIX ?= $(HOME)/.local
 DESTDIR ?=
 POSHLI_TEST_SHELL ?= /bin/sh
 BUNDLE_OUTPUT ?= poshli.sh
-BUNDLE_SOURCES = src/core.sh src/num.sh src/fs.sh src/case_data.sh src/str.sh src/encoding.sh
+BUNDLE_SOURCES = src/core.sh src/num.sh src/fs.sh src/system.sh src/case_data.sh src/str.sh src/encoding.sh
 LIBDIR = $(DESTDIR)$(PREFIX)/lib/poshli
 
 .PHONY: all bundle check-bundle check-bashisms api-inventory case-data test test-bundle install uninstall clean

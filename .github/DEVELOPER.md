@@ -19,19 +19,20 @@ Thank you for contributing to the **POSHLI** project. All contributions that ali
 
 Every POSHLI function must strictly follow one of two predictable behaviors:
 
-1. **Predicate Functions** (`num_is_*`, `fs_is_*` except `fs_is_plain_text`, `str_empty`, `str_contains`, `str_starts_with`, `str_ends_with`):
+1. **Predicate Functions** (`num_is_*`, `fs_is_*` except `fs_is_plain_text`, `system_is_root`, `system_has_command`, `str_empty`, `str_contains`, `str_starts_with`, `str_ends_with`):
    - Silent: do not print anything to `stdout` or `stderr`.
    - Return `0` for true / condition met.
    - Return `1` for false / condition not met.
    - They never return `2`. Missing or empty/invalid input is treated as false (`1`) when the predicate can answer the question.
+   - `system_has_command` must normalize any non-zero status from `command -v` (including `127` and `2`) to exactly `1`.
 
-2. **Transformer / Producer Functions** (`str_trim`, `str_lower`, `str_upper`, `str_len`, `str_len_bytes`, `str_replace`, `str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join`, `str_quote`):
+2. **Transformer / Producer Functions** (`str_trim`, `str_lower`, `str_upper`, `str_len`, `str_len_bytes`, `str_replace`, `str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join`, `str_quote`, `system_tmpdir`):
    - Print the processed result to `stdout` using `printf '%s\n'`.
    - Return `0` on success.
    - Return `1` if the input is invalid or the operation cannot be performed correctly.
    - Return `2` if required arguments are missing.
 
-`fs_is_plain_text` is an **operational function** even though its name starts with `is_`: it reads and analyses a file, returns `1` when the content is not plain text or cannot be evaluated, and returns `2` when its mandatory path argument is missing.
+`fs_is_plain_text` is an **operational function** even though its name starts with `is_`: it reads and analyses a file, returns `1` when the content is not plain text or cannot be evaluated, and returns `2` when its mandatory path argument is missing. `system_tmpdir` is operational too: it selects and validates a directory, returns `0`/`1`, and never creates files, installs traps or cleans up.
 
 ---
 
@@ -136,12 +137,13 @@ An optional improvement may speed up an implementation, but the same input must 
 
 ## 7. Testing Requirements
 
-Every function added or modified must include unit tests in `tests/`:
+Every function added or modified must include unit tests in `tests/`. `system.sh` uses an executable `tests/shims/id` to force UID `0`, a non-root UID and an `id` failure. If BusyBox resolves `id` as an applet and ignores the shim, the forced branch is recorded as a documented `[SKIP]`, never as a pass. The `system_tmpdir` non-writable and non-searchable cases are also documented `[SKIP]` entries when the suite runs as root.
+
 1. Normal valid cases.
 2. Edge cases (empty strings `""`, spaces, special characters, leading hyphens `-n`).
 3. Argument validation checks: predicates expect status `1` when a mandatory argument is missing; operational functions expect status `2` for invalid usage.
 4. Both `make test` (modular sources) and `make test-bundle` (bundled `poshli.sh`) must pass with 100% success.
-5. Failure-injection tests that need a controlled external command must use the executable shims under `tests/shims/` (controlled by `POSHLI_TEST_AWK_MODE`/`POSHLI_TEST_OD_MODE`/`POSHLI_TEST_WC_MODE`) when the shell honours `PATH`. Where the shell resolves the utility as an applet (BusyBox), use the equivalent function shims in `tests/test_runner.sh` instead. ksh93 reports status `256` for shell functions used as the last command of a pipeline, so a function shim must not be used there. Write-failure tests close stdout at the start of a subshell and carry the observed status in the subshell exit status: macOS bash buffers the printf output, returns a failure and flushes the buffer into the next stdout redirection, so an fd-3/stdout capture is contaminated and cannot be used. They are gated by `_test_write_fail_probe`: POSIX requires `printf` to exit non-zero on a write error, but a shell printf that silently returns 0 would make the assertion unobservable, so the harness records a documented `[SKIP]` in that case instead (FreeBSD `/bin/sh` reports 2 for a closed stdout, so its tests run). The probe is written so it also works under `set -e`; `POSHLI_TEST_PRINTF_WERR=1/0` forces its result for the harness self-check. Under GitHub Actions the assertions emit workflow-command error annotations, so a failing test is visible through the check-runs annotations API even when the job log is not readable. Temporary shim directories are removed by `_test_cleanup_shims` at suite exit.
+5. Failure-injection tests that need a controlled external command must use the executable shims under `tests/shims/` (controlled by `POSHLI_TEST_AWK_MODE`/`POSHLI_TEST_OD_MODE`/`POSHLI_TEST_WC_MODE`/`POSHLI_TEST_ID_MODE`) when the shell honours `PATH`. Where the shell resolves the utility as an applet (BusyBox), use the equivalent function shims in `tests/test_runner.sh` when they exist; for `id`, record a documented `[SKIP]` if the shim is not honoured. ksh93 reports status `256` for shell functions used as the last command of a pipeline, so a function shim must not be used there. Write-failure tests close stdout at the start of a subshell and carry the observed status in the subshell exit status: macOS bash buffers the printf output, returns a failure and flushes the buffer into the next stdout redirection, so an fd-3/stdout capture is contaminated and cannot be used. They are gated by `_test_write_fail_probe`: POSIX requires `printf` to exit non-zero on a write error, but a shell printf that silently returns 0 would make the assertion unobservable, so the harness records a documented `[SKIP]` in that case instead (FreeBSD `/bin/sh` reports 2 for a closed stdout, so its tests run). The probe is written so it also works under `set -e`; `POSHLI_TEST_PRINTF_WERR=1/0` forces its result for the harness self-check. Under GitHub Actions the assertions emit workflow-command error annotations, so a failing test is visible through the check-runs annotations API even when the job log is not readable. Temporary shim directories are removed by `_test_cleanup_shims` or by the owning suite's fixture trap at suite exit.
 
 Portability CI: Linux `ksh93`/`mksh` runs as four jobs with GNU awk and `mawk` selected explicitly. macOS 15/26, FreeBSD 15.1, OpenBSD 8.0 and NetBSD 11.1 run through `.github/workflows/portability.yml` on manual dispatch, weekly, and on pushes to `master` that touch portable code (`src/`, `tests/`, `tools/ci/`, `poshli.sh`, `Makefile`). The workflow verifies the toolchain identity, and `tools/ci/portability_run.sh` fails a configuration that aborts before the `Tests run:` summary and publishes the per-configuration totals to the job summary; under GitHub Actions it also emits the aggregate totals as a notice annotation, so the evidence remains readable without authenticated access to the job log. External failures must be triaged before claiming platform support.
 
@@ -154,7 +156,8 @@ Repository consistency gates (not runtime behavior, so they are not part of the 
 
 ## 8. Architecture and Module Layout
 
-- `src/` contains the modular source files (`core.sh`, `num.sh`, `fs.sh`, `case_data.sh`, `str.sh`, `encoding.sh`). Each module is self-contained and uses a load guard so it can be sourced independently and repeatedly.
+- `src/` contains the modular source files (`core.sh`, `num.sh`, `fs.sh`, `system.sh`, `case_data.sh`, `str.sh`, `encoding.sh`). Each module is self-contained and uses a load guard so it can be sourced independently and repeatedly.
+- `src/system.sh` is the **runtime environment support** module: effective privilege, command availability and a validated temporary-directory base. It is not a system-information module. It does not report the OS, distribution, architecture, hardware or services, does not provide generic environment access, and does not create temporary files. Those exclusions are deliberate: they would require platform branches, `eval`, `mktemp` or service-management exceptions.
 - `src/case_data.sh` is generated data (Unicode case mapping) produced by `tools/gen_case.py`; regenerate it with `make case-data`, never edit it by hand. The data is pinned to Unicode 15.0.0: the generator refuses to run if the Python interpreter embeds a different Unicode version, so the data never changes silently. Following a new Unicode version is a deliberate act (update the pin in `tools/gen_case.py` and regenerate).
 - Internal helpers use the `_poshli_str_` prefix (for example `_poshli_str_case_map`) and are never part of the public API. They must not appear in the user-facing API reference or in `README.md`; their names belong to the sources, tests and this internal documentation.
 - `poshli.sh` is the generated Core bundle. It is produced by the Makefile from the module list in `BUNDLE_SOURCES`; never edit it by hand.

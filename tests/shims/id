@@ -1,0 +1,17 @@
+#!/bin/sh
+#
+# POSHLI - external id shim for failure-injection tests
+#
+# SPDX-License-Identifier: LGPL-3.0-only
+# Copyright (C) 2017-2018, 2026 Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>
+# This file is part of POSHLI. See LICENSE for the full license text.
+#
+# system_is_root uses "command id -u"; an executable shim keeps the
+# root/non-root branches deterministic without requiring a real root session.
+
+case ${POSHLI_TEST_ID_MODE:-} in
+	root) printf '%s\n' '0'; exit 0 ;;
+	user) printf '%s\n' '1000'; exit 0 ;;
+	fail) exit 1 ;;
+	*) exit 1 ;;
+esac
