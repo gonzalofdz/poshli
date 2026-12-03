@@ -9,6 +9,13 @@
 # Shell functions used as pipeline elements have shell-specific status
 # semantics. This executable keeps the failure-injection tests independent
 # of the shell that runs them.
+#
+# Consume a non-terminal stdin before exiting so a pipeline producer cannot
+# observe EPIPE and pollute the exact stderr assertions with a write error.
+# A terminal stdin is left untouched so the shim-selection probes do not block.
+if [ ! -t 0 ]; then
+	cat >/dev/null 2>/dev/null || :
+fi
 
 case ${POSHLI_TEST_OD_MODE:-} in
 	fail) exit 1 ;;

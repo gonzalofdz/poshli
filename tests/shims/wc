@@ -9,6 +9,13 @@
 # A shell function as the last command of a pipeline reports status 256 under
 # ksh93, which would hide the byte-count mismatch path. This executable keeps
 # the wc simulations independent of the shell that runs them.
+#
+# Consume a non-terminal stdin before exiting so a pipeline producer cannot
+# observe EPIPE and pollute the exact stderr assertions with a write error.
+# A terminal stdin is left untouched so the shim-selection probes do not block.
+if [ ! -t 0 ]; then
+	cat >/dev/null 2>/dev/null || :
+fi
 
 case ${POSHLI_TEST_WC_MODE:-} in
 	missing) exit 127 ;;

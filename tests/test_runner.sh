@@ -116,7 +116,7 @@ _test_shim_awk() {
 		"$_test_shim_dir/awk")
 			# A shell may report the PATH entry but still execute a hashed
 			# command. Probe with a mode that must fail before trusting it.
-			if ! POSHLI_TEST_AWK_MODE=fail awk 'BEGIN { exit 0 }' >/dev/null 2>&1; then
+			if ! POSHLI_TEST_AWK_MODE=fail awk 'BEGIN { exit 0 }' </dev/null >/dev/null 2>&1; then
 				return 0
 			fi
 			;;
@@ -126,6 +126,11 @@ _test_shim_awk() {
 	# used if the external shim cannot be installed or is not resolved.
 	# shellcheck disable=SC2317  # invoked indirectly by the library
 	awk() {
+		# Consume non-terminal stdin so a pipeline producer cannot see
+		# EPIPE and add a write error to exact stderr assertions.
+		if [ ! -t 0 ]; then
+			cat >/dev/null 2>/dev/null || :
+		fi
 		case ${POSHLI_TEST_AWK_MODE:-} in
 		fail) return 1 ;;
 		missing) return 127 ;;
@@ -158,6 +163,11 @@ _test_shim_od() {
 	fi
 	# shellcheck disable=SC2317  # invoked indirectly by the library
 	od() {
+		# Consume non-terminal stdin so a pipeline producer cannot see
+		# EPIPE and add a write error to exact stderr assertions.
+		if [ ! -t 0 ]; then
+			cat >/dev/null 2>/dev/null || :
+		fi
 		case ${POSHLI_TEST_OD_MODE:-} in
 		fail) return 1 ;;
 		missing) return 127 ;;
@@ -191,6 +201,11 @@ _test_shim_wc() {
 	fi
 	# shellcheck disable=SC2317  # invoked indirectly by the library
 	wc() {
+		# Consume non-terminal stdin so a pipeline producer cannot see
+		# EPIPE and add a write error to exact stderr assertions.
+		if [ ! -t 0 ]; then
+			cat >/dev/null 2>/dev/null || :
+		fi
 		case ${POSHLI_TEST_WC_MODE:-} in
 		missing) return 127 ;;
 		wrong) printf '%s\n' '3'; return 0 ;;

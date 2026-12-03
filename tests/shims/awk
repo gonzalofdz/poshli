@@ -9,6 +9,13 @@
 # ksh93 reports status 256 for a shell function used as the last command
 # of a pipeline captured with $(...). Using an external executable keeps
 # these tests meaningful across shells.
+#
+# Consume a non-terminal stdin before exiting so a pipeline producer cannot
+# observe EPIPE and pollute the exact stderr assertions with a write error.
+# A terminal stdin is left untouched so the shim-selection probes do not block.
+if [ ! -t 0 ]; then
+	cat >/dev/null 2>/dev/null || :
+fi
 
 case ${POSHLI_TEST_AWK_MODE:-} in
 	fail) exit 1 ;;
