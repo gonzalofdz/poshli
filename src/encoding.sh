@@ -51,12 +51,11 @@ encoding_base64_encode() {
 #	deliberate compromise: peak memory is a small multiple of the
 #	input size instead of tens or hundreds of times it.
 #
-#	Performance and size scope: benchmarked with inputs up to 5 MB
-#	in one environment (about 0.5 s for 1 MB and about 2.8 s for 5 MB
-#	with GNU awk; observed peak memory about 10 MB and about 44 MB
-#	respectively, and about 44 MB for 5 MB with mawk). These are
-#	indicative figures from specific runs, not performance
-#	guarantees and not maximum input limits.
+#	Performance and size scope: measurements are maintained in the
+#	Encoding section of README.md and in tools/bench/results/. They
+#	are indicative measurements from a specific environment, not
+#	performance guarantees and not maximum input limits. The
+#	development-only benchmark is tools/bench/encoding.sh.
 #
 #	Example of use:
 #

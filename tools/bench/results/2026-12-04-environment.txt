@@ -1,0 +1,14 @@
+date=2026-12-03T23:37:03Z
+uname=Linux 7.0.0-44-generic #44~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Tue Nov 10 20:33:11 UTC 2 x86_64
+shell=/usr/bin/dash
+dash_version=0.5.12-6ubuntu5
+gawk_version=GNU Awk 5.2.1, API 3.2, PMA Avon 8-g1, (GNU MPFR 4.2.1, GNU MP 6.3.0)
+mawk_version=mawk 1.3.4 20240123
+time_version=time (GNU Time) UNKNOWN
+gawk_path=/usr/bin/gawk
+mawk_path=/usr/bin/mawk
+cpus=12
+cpu_model=12th Gen Intel(R) Core(TM) i5-12450H
+memory=Mem:           15680       10774        1258         479        4497        4906
+load= 00:37:03 up 8 days, 11:21,  1 user,  load average: 4,54, 2,76, 1,95
+session2_note=started immediately after session 1; a separate load sample was not captured

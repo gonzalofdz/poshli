@@ -1,0 +1,12 @@
+GNU time RSS calibration (2026-12-03T23:41:42Z)
+time=time (GNU Time) UNKNOWN
+interpretation: %M is the maximum resident set size observed for the command and its descendants; it is a peak, not a sum.
+
+baseline_shell
+elapsed_s=0.00 maxrss_kb=1808
+
+one_child_1M_array
+elapsed_s=0.19 maxrss_kb=121060
+
+two_sequential_children_1M_then_2M_arrays
+elapsed_s=0.61 maxrss_kb=238744

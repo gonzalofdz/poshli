@@ -102,7 +102,7 @@ These are deliberate design choices to keep unless new evidence and tests justif
 
 - [x] Distribution requirements and dependencies reviewed (2026-11-24): `coreutils`/`dash` are Essential; `awk` is declared via `Build-Depends: awk` and `Depends: mawk | gawk | original-awk`; LGPL-3.0-only and Unicode-DFS-2016 verified.
 - [x] `debian/rules` remains limited to bundle synchronization plus `make test`/`test-bundle`; it does not run the full shell/`awk` matrix, ShellCheck or checkbashisms, and none of those tools was added to `Build-Depends`.
-- [ ] Refresh performance and memory figures with new measurements, stating the environment and `awk` implementation; current figures are indicative only.
+- [x] Refresh performance and memory figures (2026-12-04): two sessions of encode/decode at 1 MB and 5 MB with dash + GNU awk 5.2.1 and mawk 1.3.4; medians, ranges and GNU time peak RSS documented in README and raw results under `tools/bench/results/`. Figures remain indicative, not guarantees or limits.
 - [ ] Evaluate more advanced terminal functionality.
 - [ ] Evaluate whether a TUI layer makes sense.
 

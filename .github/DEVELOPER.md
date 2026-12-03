@@ -182,6 +182,8 @@ Repository consistency gates (not runtime behavior, so they are not part of the 
 
   or a single shell: `dash tools/spike/roundtrip_spike.sh` (also `busybox sh ...` or `bash --posix ...`).
 
+- `tools/bench/encoding.sh` is the development-only benchmark for `encoding_base64_encode`/`encoding_base64_decode`. It uses GNU `/usr/bin/time` (`%e`, `%M`), pre-generates the input files, loads them into a shell variable, discards one warm-up run, and emits raw CSV for five runs per cell. Raw sessions, environment and RSS calibration live under `tools/bench/results/`. It is not part of the runtime, the bundle, the test suite or CI, and `/usr/bin/time` is not a build dependency.
+
 ---
 
 ## 10. License

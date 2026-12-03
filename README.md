@@ -424,9 +424,24 @@ The external `base64` command is **not** used: it is not specified by POSIX and 
 >
 > The decoded bytes are written with `printf` using the escape text as the **format operand** (three-digit octal escapes, with `%` doubled). This is deliberate: the `%b` conversion of the `printf` implementation shared by FreeBSD and macOS renders its argument with `%s` and stops at the first NUL byte, so NUL could not be written through `%b`. The format-operand path writes the converted bytes with a length-aware `fwrite`, so `encoding_base64_decode` writes all 256 byte values, NUL included, on every shell whose `printf` supports the format operand escapes (verified across the supported shells and with FreeBSD's own `printf` implementation).
 >
-> **Performance and size scope (indicative figures only)**: the measurements behind this contract cover inputs up to **5 MB**; larger inputs are neither excluded nor guaranteed. Times and peak memory were taken in the environment used for development (dash 0.5.12 with GNU awk 5.2.1): `encoding_base64_encode` took about 0.5 s for 1 MB and about 2.8 s for 5 MB, with an observed peak memory of about 10 MB and about 44 MB; with mawk 1.3.4 the 5 MB run took about 1.9 s and about 44 MB. `encoding_base64_decode` took about 2.4 s for 5 MB with an observed peak of about 109 MB. These are measurements of specific runs in one environment, **not** performance guarantees and **not** maximum input limits.
+> **Performance and memory measurements (measured, indicative)**: the values below are measurements from Ubuntu 24.04.5, Linux x86_64, 12 logical CPUs (12th Gen Intel Core i5-12450H), 15 GiB RAM, dash 0.5.12-6ubuntu5, GNU awk 5.2.1 and mawk 1.3.4. Each cell is the median of five measured runs in each of two sessions; one warm-up run is discarded. The two sessions are kept separate because they show run-to-run variation; the range column covers all ten measured values. Time includes loading the pre-generated input file into the shell variable; it excludes generating the file. Output is written to `/dev/null`. RSS is the maximum reported by GNU time (`%M`) for the shell and its child processes, not a sum and not a per-function allocation. A calibration of that interpretation is stored with the raw results.
 >
-> **Memory**: the encoder's `awk` stage streams the input and uses constant memory; the peak is a small multiple of the input size because the result is captured before printing to keep the "no partial Base64 output is emitted on error" guarantee (the decoder's captured escape text is the same kind of buffer). As a reference for the improvement, the previous implementation buffered the whole input inside `awk` and reached about 127 MB for 1 MB and about 626 MB for 5 MB with GNU awk (about 332 MB for 5 MB with mawk 1.3.4).
+> **Encode** uses N bytes of input; **decode** reports N bytes of decoded output, so its Base64 input is 4/3 × N bytes. Both 1 MB and 5 MB were measured explicitly; larger sizes are not measured and are not estimated here.
+>
+> | Operation | Size | awk | Session 1 median (s) | Session 2 median (s) | Range, both sessions (s) | Peak RSS max (MiB) |
+> | :--- | ---: | :--- | ---: | ---: | :--- | ---: |
+> | encode | 1 MB | GNU awk 5.2.1 | 0.92 | 0.89 | 0.84–1.01 | 9.9 |
+> | encode | 5 MB | GNU awk 5.2.1 | 4.93 | 4.46 | 4.33–5.35 | 41.3 |
+> | encode | 1 MB | mawk 1.3.4 | 0.73 | 0.62 | 0.58–0.95 | 9.8 |
+> | encode | 5 MB | mawk 1.3.4 | 3.93 | 3.25 | 2.95–4.18 | 41.4 |
+> | decode | 1 MB | GNU awk 5.2.1 | 0.93 | 0.85 | 0.81–1.56 | 16.7 |
+> | decode | 5 MB | GNU awk 5.2.1 | 4.95 | 4.99 | 4.31–5.45 | 76.3 |
+> | decode | 1 MB | mawk 1.3.4 | 0.58 | 0.67 | 0.55–1.06 | 16.6 |
+> | decode | 5 MB | mawk 1.3.4 | 2.90 | 3.07 | 2.76–3.39 | 76.4 |
+>
+> Session 2 followed session 1 immediately; the largest median difference is mawk encode 5 MB (3.93 s vs 3.25 s), consistent with the recorded load rather than a code change. The raw CSV files, the recorded environment and the GNU time RSS calibration are under `tools/bench/results/`. The measurement script is `tools/bench/encoding.sh`; it is a development tool, not a runtime or build dependency. These figures are **indicative measurements from one environment**, not performance guarantees and not maximum input limits.
+>
+> **Memory**: the encoder's `awk` stage streams the input and uses constant memory; the peak is a small multiple of the input size because the result is captured before printing to keep the "no partial Base64 output is emitted on error" guarantee. The decoder captures the escape text, which is the same kind of buffer. The previous buffered implementation's figures are historical and were not re-executed in this measurement campaign; they are not mixed into the table above.
 
 ---
 
