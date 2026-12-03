@@ -10,12 +10,22 @@
 # semantics. This executable keeps the failure-injection tests independent
 # of the shell that runs them.
 #
-# Consume a non-terminal stdin before exiting so a pipeline producer cannot
-# observe EPIPE and pollute the exact stderr assertions with a write error.
-# A terminal stdin is left untouched so the shim-selection probes do not block.
-if [ ! -t 0 ]; then
+# Consume a non-terminal stdin only when this shim is the pipeline consumer,
+# so a producer cannot observe EPIPE and pollute exact stderr assertions.
+# The -N option identifies the library's file-operand invocation
+# (fs_is_plain_text); in that case stdin belongs to the caller and must not
+# be consumed. A terminal stdin is also left untouched so the shim-selection
+# probes do not block.
+_shim_od_read_stdin=1
+for _shim_od_arg do
+	case $_shim_od_arg in
+	-N|-N*) _shim_od_read_stdin=0 ;;
+	esac
+done
+if [ "$_shim_od_read_stdin" -eq 1 ] && [ ! -t 0 ]; then
 	cat >/dev/null 2>/dev/null || :
 fi
+unset _shim_od_read_stdin _shim_od_arg
 
 case ${POSHLI_TEST_OD_MODE:-} in
 	fail) exit 1 ;;

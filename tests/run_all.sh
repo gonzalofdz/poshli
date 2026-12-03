@@ -26,7 +26,10 @@ run_suite() {
 	# Parse interpreter command into positional arguments (supports e.g. "busybox sh", "bash --posix")
 	# shellcheck disable=SC2086
 	set -- $SH_CMD "$_suite_file"
-	"$@" > "$SUITE_LOG" 2>&1
+	# A suite must not inherit the caller's stdin: on vmactions hosts the run
+	# script itself is fed to sh on stdin, and a test shim that reads stdin
+	# would consume the rest of the CI script.
+	"$@" </dev/null > "$SUITE_LOG" 2>&1
 	_suite_status=$?
 	cat "$SUITE_LOG"
 	if ! grep -q 'Tests run:' "$SUITE_LOG"; then

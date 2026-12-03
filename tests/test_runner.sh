@@ -163,11 +163,19 @@ _test_shim_od() {
 	fi
 	# shellcheck disable=SC2317  # invoked indirectly by the library
 	od() {
-		# Consume non-terminal stdin so a pipeline producer cannot see
-		# EPIPE and add a write error to exact stderr assertions.
-		if [ ! -t 0 ]; then
+		# Consume non-terminal stdin only when this shim is the pipeline
+		# consumer. The -N option identifies the file-operand invocation
+		# (fs_is_plain_text); then stdin belongs to the caller.
+		_test_od_read_stdin=1
+		for _test_od_arg do
+			case $_test_od_arg in
+			-N|-N*) _test_od_read_stdin=0 ;;
+			esac
+		done
+		if [ "$_test_od_read_stdin" -eq 1 ] && [ ! -t 0 ]; then
 			cat >/dev/null 2>/dev/null || :
 		fi
+		unset _test_od_read_stdin _test_od_arg
 		case ${POSHLI_TEST_OD_MODE:-} in
 		fail) return 1 ;;
 		missing) return 127 ;;

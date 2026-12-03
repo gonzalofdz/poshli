@@ -31,8 +31,9 @@ trap 'rm -f "$_log"' 0 1 2 3 15
 # The command's output is captured so the summary line can be checked
 # without relying on pipefail (a POSIX pipeline reports only the last
 # command's status). The captured text is echoed afterwards, so the CI log
-# still shows every suite and assertion.
-"$@" > "$_log" 2>&1
+# still shows every suite and assertion. stdin is isolated because vmactions
+# feeds the run script to the remote sh on stdin; a test must not consume it.
+"$@" </dev/null > "$_log" 2>&1
 _status=$?
 # Replay the log without notice workflow commands. The suite emits one
 # write-failure probe notice per test file; replaying them would exhaust the
