@@ -1,6 +1,6 @@
 GNU time RSS calibration (2026-12-03T23:41:42Z)
 time=time (GNU Time) UNKNOWN
-interpretation: %M is the maximum resident set size observed for the command and its descendants; it is a peak, not a sum.
+interpretation: GNU time's %M is the ru_maxrss value from the child's rusage. On Linux, getrusage(2) defines it for RUSAGE_CHILDREN as the resident set size of the largest child (including waited-for descendants), not the maximum resident set size of the process tree; it is a single-process peak, not a sum or a tree-wide aggregate.
 
 baseline_shell
 elapsed_s=0.00 maxrss_kb=1808
