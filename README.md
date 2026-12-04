@@ -312,7 +312,7 @@ Every public function is classified with the [dependency levels](#dependency-lev
 | `str_len` | 2 | `od`, `awk` | UTF-8 validation and code-point counting over byte numbers. |
 | `str_len_bytes` | 2 | `wc`, `awk` | `awk` only normalizes the `wc` output (some BSD and macOS `wc` pad counts with leading blanks); the count itself comes from `wc -c`. |
 | `encoding_base64_encode` | 2 | `wc`, `od`, `awk`, shell `printf` | Also `test`, `case`, parameter expansion (level 1). |
-| `encoding_base64_decode` | 2 | `awk`, shell `printf '%b'` | Input validation is pure POSIX shell (`case`, parameter expansion). |
+| `encoding_base64_decode` | 2 | `awk`, shell `printf` (format operand) | Input validation is pure POSIX shell (`case`, parameter expansion). |
 
 > **`num_randomize` randomness**: POSIX leaves the `awk` random-number generator and its default seed implementation-defined. The values are **not cryptographic**, their quality depends on the installed `awk` implementation, and consecutive calls within the same second can return the same value with implementations whose default seed has one-second resolution (observed with GNU awk and BusyBox awk). The contract is only "a random integer in `[0, limit)`" for `limit` between `1` and `2147483647`.
 
