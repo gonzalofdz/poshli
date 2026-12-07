@@ -210,7 +210,7 @@ _check_key() {
 	_check_key_name=$2
 	_check_key_expected=$3
 	_check_key_desc=$4
-	_check_key_value=$(sed -n "s/^$_check_key_name=//p" "$_check_key_file" 2>/dev/null | sed -n '1p' | tr -d '\000-\011\013-\037\177')
+	_check_key_value=$(sed -n "s/^$_check_key_name=//p" "$_check_key_file" 2>/dev/null | sed -n '1p' | sed 's/\^D//g' | tr -d '\000-\011\013-\037\177')
 	_verify_tests=$((_verify_tests + 1))
 	if [ "$_check_key_value" = "$_check_key_expected" ]; then
 		printf '  [PASS] %s\n' "$_check_key_desc"
@@ -227,7 +227,7 @@ _check_nonempty() {
 	_check_nonempty_file=$1
 	_check_nonempty_name=$2
 	_check_nonempty_desc=$3
-	_check_nonempty_value=$(sed -n "s/^$_check_nonempty_name=//p" "$_check_nonempty_file" 2>/dev/null | sed -n '1p' | tr -d '\000-\011\013-\037\177')
+	_check_nonempty_value=$(sed -n "s/^$_check_nonempty_name=//p" "$_check_nonempty_file" 2>/dev/null | sed -n '1p' | sed 's/\^D//g' | tr -d '\000-\011\013-\037\177')
 	_verify_tests=$((_verify_tests + 1))
 	if [ -n "$_check_nonempty_value" ]; then
 		printf '  [PASS] %s\n' "$_check_nonempty_desc"

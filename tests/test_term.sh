@@ -128,7 +128,7 @@ _term_wf_status=$(
 		printf '%s' "$?" >&3
 	) 3>&1 2>/dev/null
 )
-assert_eq "1" "$_term_wf_status" "term_type write failure returns 1"
+_test_assert_write_failure "$_term_wf_status" "term_type write failure returns 1"
 unset _term_wf_status
 
 # term_ttyname: without a terminal it is false and silent.
@@ -307,7 +307,7 @@ _term_pty_run() {
 		;;
 	esac
 	if [ -n "$_term_pty_out" ]; then
-		_term_pty_out=$(printf '%s' "$_term_pty_out" | tr -d '\000-\011\013-\037\177')
+		_term_pty_out=$(printf '%s' "$_term_pty_out" | sed 's/\^D//g' | tr -d '\000-\011\013-\037\177')
 	fi
 	_term_pty_status=$(printf '%s\n' "$_term_pty_out" | sed -n 's/^status=//p' | tail -1)
 	_term_pty_stty=$(printf '%s\n' "$_term_pty_out" | sed -n 's/^stty_changed=//p' | tail -1)
