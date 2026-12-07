@@ -81,7 +81,13 @@ These are deliberate design choices to keep unless new evidence and tests justif
 
 ## Next
 
-No functional block is approved. Phase 8 is closed. CLI feedback components remain deferred until a real consumer exists and a design is approved.
+**`0.7.0` is the stabilization point.** The public API is frozen by policy during the `0.7.x` line: no new public functions, modules or runtime dependencies, and no incompatible changes. Only bug fixes, security, portability, documentation and tests are in scope.
+
+- [ ] Use Poshli in at least one real consumer outside the repository and collect concrete API, portability or documentation issues.
+- [ ] After that feedback, perform a `1.0.0` readiness review: API freeze, return-code contracts, documented limits, dependency policy and packaging.
+- [ ] Decide between a maintenance-only `0.7.x`, a `0.8.0` with approved changes, or `1.0.0`.
+
+Any new functional block requires explicit maintainer approval and a separate phase. CLI feedback and TUI remain deferred; no terminal module is planned.
 
 ## Later
 

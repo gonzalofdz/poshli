@@ -26,6 +26,21 @@ Check the `Makefile` for the current targets (`bundle`, `check-bundle`, `test`, 
 8. **Shell string limits are real limits:** arguments and variables cannot hold NUL, and `$(...)` strips trailing newlines. Document these limits; never promise what the API cannot deliver.
 9. **Locale independence:** results must not depend on the locale (`LC_ALL=C` for `od`, `awk`, `wc` where relevant).
 
+## Stabilization policy (0.7.0)
+
+`0.7.0` is the stabilization baseline. The public API is frozen by policy during
+the `0.7.x` line:
+
+- do not add public functions or modules;
+- do not add runtime dependencies;
+- do not change names, arguments, output formats or documented return codes;
+- limit changes to bug fixes, security, portability, documentation and tests.
+
+A new capability needs explicit maintainer approval and a separate approved
+phase with its own `MINOR` release (`0.8.0` or later). The next milestone is a
+`1.0.0` readiness review after real-world use; no `1.0.0` release should be
+prepared merely because `0.7.0` exists.
+
 ## Code style
 
 - Indent with tabs. Follow the neighboring code and the comment header of existing functions (description, `Returns:`, notes, `Example of use`).

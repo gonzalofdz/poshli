@@ -185,7 +185,18 @@ POSHLI follows Semantic Versioning using the format:
 MAJOR.MINOR.PATCH
 ```
 
-The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-coresh)) and is currently `0.7.0`.
+The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-core)) and is currently `0.7.0`.
+
+### 0.7.0 stabilization point
+
+`0.7.0` is the project's stabilization baseline. During the `0.7.x` line the public API is **frozen by policy**:
+
+- no new public functions or modules;
+- no new runtime dependencies;
+- no incompatible changes to names, arguments, output or return codes;
+- only bug fixes, security fixes, portability fixes, documentation and tests.
+
+Although Semantic Versioning permits changes during `0.y.z`, Poshli voluntarily restricts them during stabilization. Any new capability requires explicit maintainer approval and a separate `MINOR` release (`0.8.0` or later). The next major milestone is a `1.0.0` readiness review after real-world use.
 
 ### Pre-1.0.0 development
 
