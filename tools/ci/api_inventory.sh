@@ -13,8 +13,10 @@
 #	- every public function defined in src/ appears in both the API
 #	  reference and the per-function dependency table of README.md;
 #	- every function named in those tables exists in src/;
-#	- BUNDLE_SOURCES lists every src/*.sh module and no missing file;
+#	- BUNDLE_SOURCES plus TERM_BUNDLE_SOURCES list every src/*.sh module;
+#	- term.sh is optional and is not part of the core bundle;
 #	- every module has its load guard;
+#	- core sources do not reference term_ functions or tty;
 #	- POSHLI_VERSION matches README.md, tests/test_guards.sh and the
 #	  upstream version in the first debian/changelog entry.
 #
@@ -64,7 +66,7 @@ extract_names() {
 	grep -o '`[^`]*`' "$1" |
 		tr -d '`' |
 		sed 's/[[:space:]].*//' |
-		grep -E '^(num|str|fs|encoding|system)_[a-z0-9_]+$' |
+		grep -E '^(num|str|fs|encoding|system|term)_[a-z0-9_]+$' |
 		LC_ALL=C sort -u
 }
 
@@ -88,31 +90,71 @@ while IFS= read -r name; do
 		report_failure "function documented in README but not defined in src/: $name"
 done < "$tmpdir/documented"
 
-# BUNDLE_SOURCES must cover every module exactly once and every entry must
-# exist. A missing module yields an incomplete bundle without failing the
-# build, so this check is the guard against silent omissions.
+# The core and optional bundles must together cover every src/*.sh module
+# exactly once, and every entry must exist. A missing module yields an
+# incomplete bundle without failing the build, so this check is the guard
+# against silent omissions.
 sed -n 's/^BUNDLE_SOURCES[[:space:]]*=[[:space:]]*//p' Makefile |
 	tr ' ' '\n' |
 	grep -v '^$' |
-	LC_ALL=C sort -u > "$tmpdir/bundle-sources"
+	LC_ALL=C sort -u > "$tmpdir/core-sources"
+
+sed -n 's/^TERM_BUNDLE_SOURCES[[:space:]]*=[[:space:]]*//p' Makefile |
+	tr ' ' '\n' |
+	grep -v '^$' |
+	LC_ALL=C sort -u > "$tmpdir/term-sources"
+
+cat "$tmpdir/core-sources" "$tmpdir/term-sources" |
+	LC_ALL=C sort -u > "$tmpdir/all-sources"
 
 for file in src/*.sh; do
 	printf '%s\n' "$file"
 done | LC_ALL=C sort -u > "$tmpdir/source-files"
 
 while IFS= read -r module; do
-	grep -qxF "$module" "$tmpdir/bundle-sources" ||
-		report_failure "$module is missing from BUNDLE_SOURCES"
+	grep -qxF "$module" "$tmpdir/all-sources" ||
+		report_failure "$module is missing from BUNDLE_SOURCES or TERM_BUNDLE_SOURCES"
 done < "$tmpdir/source-files"
 
 while IFS= read -r module; do
 	[ -f "$module" ] ||
-		report_failure "BUNDLE_SOURCES references a missing module: $module"
-done < "$tmpdir/bundle-sources"
+		report_failure "bundle sources reference a missing module: $module"
+done < "$tmpdir/all-sources"
+
+grep -qxF 'src/term.sh' "$tmpdir/core-sources" &&
+	report_failure 'src/term.sh must not be part of BUNDLE_SOURCES'
+grep -qxF 'src/term.sh' "$tmpdir/term-sources" ||
+	report_failure 'src/term.sh is missing from TERM_BUNDLE_SOURCES'
+
+while IFS= read -r module; do
+	[ "$module" = 'src/term.sh' ] ||
+		report_failure "TERM_BUNDLE_SOURCES contains a non-terminal module: $module"
+done < "$tmpdir/term-sources"
+
+# The core sources and the core bundle must not acquire a terminal
+# dependency. This is the boundary that keeps the optional module optional.
+for module in src/core.sh src/num.sh src/fs.sh src/system.sh src/case_data.sh src/str.sh src/encoding.sh; do
+	if grep -nE '(^|[^[:alnum:]_])tty([^[:alnum:]_]|$)|term_[a-z0-9_]+' "$module"; then
+		report_failure "core module references the terminal module or tty: $module"
+	fi
+done
+if grep -nE '(^|[^[:alnum:]_])tty([^[:alnum:]_]|$)|term_[a-z0-9_]+' poshli.sh; then
+	report_failure "poshli.sh references the terminal module or tty"
+fi
+
+# The optional terminal module is capture-only. It must not acquire terminal
+# formatting, global shell changes or non-POSIX terminal dependencies.
+for module in src/term.sh poshli-term.sh; do
+	[ -f "$module" ] || continue
+	if awk '/^[[:space:]]*#/ { next } { print }' "$module" |
+		grep -qE '(^|[^[:alnum:]_])(tput|stty|infocmp|terminfo|clear|trap|exec)([^[:alnum:]_]|$)|(^|[^[:alnum:]_])set[[:space:]]+[-+]'; then
+		report_failure "terminal module contains a formatting/global-effect dependency: $module"
+	fi
+done
 
 # Each module guards itself so that repeated or partial loading is safe.
 # case_data.sh uses the CASE guard rather than its file name.
-for module in core num fs system case_data str encoding; do
+for module in core num fs system case_data str encoding term; do
 	case "$module" in
 	case_data) guard=CASE ;;
 	*) guard=$(printf '%s' "$module" | tr '[:lower:]' '[:upper:]') ;;

@@ -67,6 +67,12 @@ run_guard_test '
 '
 assert_true $? "Scenario 1: encoding.sh defines encoding_base64_encode and does not load str"
 
+run_guard_test '
+	. ./src/term.sh
+	command -v term_is_tty >/dev/null 2>&1 && [ "$_POSHLI_TERM_LOADED" = "1" ] && ! command -v str_trim >/dev/null 2>&1
+'
+assert_true $? "Scenario 1: term.sh defines term_is_tty and does not load core modules"
+
 # ==============================================================================
 # Scenario 2: Load bundle poshli.sh
 # ==============================================================================
@@ -78,9 +84,20 @@ run_guard_test '
 	command -v fs_is_file >/dev/null 2>&1 &&
 	command -v system_is_root >/dev/null 2>&1 &&
 	command -v str_trim >/dev/null 2>&1 &&
-	command -v encoding_base64_encode >/dev/null 2>&1
+	command -v encoding_base64_encode >/dev/null 2>&1 &&
+	! command -v term_is_tty >/dev/null 2>&1
 '
-assert_true $? "Scenario 2: poshli.sh loads all modules and defines all functions"
+assert_true $? "Scenario 2: poshli.sh loads the core modules and does not include term.sh"
+
+run_guard_test '
+	. ./poshli-term.sh
+	[ "$_POSHLI_TERM_LOADED" = "1" ] &&
+	command -v term_is_tty >/dev/null 2>&1 &&
+	command -v term_type >/dev/null 2>&1 &&
+	command -v term_ttyname >/dev/null 2>&1 &&
+	! command -v str_trim >/dev/null 2>&1
+'
+assert_true $? "Scenario 2: poshli-term.sh defines the terminal module only"
 
 # ==============================================================================
 # Scenario 3: Load module first, then bundle
@@ -234,6 +251,31 @@ run_guard_test '
 assert_true $? "Scenario 5: poshli.sh loaded repeatedly is idempotent"
 
 run_guard_test '
+	. ./src/term.sh
+	. ./src/term.sh
+	command -v term_is_tty >/dev/null 2>&1
+'
+assert_true $? "Scenario 5: term.sh loaded repeatedly is idempotent"
+
+run_guard_test '
+	. ./poshli-term.sh
+	. ./poshli-term.sh
+	command -v term_is_tty >/dev/null 2>&1
+'
+assert_true $? "Scenario 5: poshli-term.sh loaded repeatedly is idempotent"
+
+run_guard_test '
+	. ./poshli.sh
+	. ./poshli-term.sh
+	. ./src/core.sh
+	. ./src/term.sh
+	[ "$POSHLI_VERSION" = "0.6.0" ] &&
+	command -v num_is_integer >/dev/null 2>&1 &&
+	command -v term_is_tty >/dev/null 2>&1
+'
+assert_true $? "Scenario 5: core and optional bundles coexist safely"
+
+run_guard_test '
 	. ./src/core.sh
 	. ./src/core.sh
 	. ./src/num.sh
@@ -242,12 +284,14 @@ run_guard_test '
 	. ./src/fs.sh
 	. ./src/system.sh
 	. ./src/str.sh
-	. ./poshli.sh
+	. ./src/term.sh
+	. ./poshli-term.sh
 	[ "$POSHLI_VERSION" = "0.6.0" ] &&
 	command -v num_is_integer >/dev/null 2>&1 &&
 	command -v fs_is_file >/dev/null 2>&1 &&
 	command -v system_is_root >/dev/null 2>&1 &&
-	command -v str_trim >/dev/null 2>&1
+	command -v str_trim >/dev/null 2>&1 &&
+	command -v term_is_tty >/dev/null 2>&1
 '
 assert_true $? "Scenario 5: complex arbitrary loading sequence succeeds"
 

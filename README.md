@@ -9,7 +9,7 @@
 - **Portable POSIX shell**: Designed and tested against standard `/bin/sh` interpreters, including `dash` (Debian/Ubuntu default `/bin/sh`), `busybox sh`, and `bash --posix`, without relying on shell-specific extensions.
 - **General purpose and portable**: Linux is the primary continuous-integration platform. macOS, BSD, WSL, and Cygwin are supported targets where the required standard utilities behave portably; they are not all continuously tested, so platform-specific behavior may vary.
 - **Module-namespaced API**: Every public function carries its module prefix (`num_is_integer`, `str_trim`, `fs_is_file`, `encoding_base64_encode`), so names are predictable and collisions with user code are unlikely. See [Naming Policy](#naming-policy).
-- **Self-contained bundle**: Distributed as a single file (`poshli.sh`) ready for direct inclusion or project vendoring.
+- **Self-contained core bundle**: Distributed as a single file (`poshli.sh`) ready for direct inclusion or project vendoring. An optional terminal-information bundle (`poshli-term.sh`) is distributed separately and is never loaded by the core.
 - **Predictable return codes**: Boolean predicates return `0` (true) or `1` (false), and never return `2`; an absent, empty, or invalid input is treated as false when the predicate can answer the question. Operational functions return `1` when the input is invalid or the operation cannot be performed correctly, and may return `2` for invalid usage, such as a missing mandatory argument.
 - **Unicode-aware helpers**: `str_len` counts Unicode code points in valid UTF-8 independently of the locale and rejects invalid UTF-8. `str_lower`/`str_upper` apply Unicode case mapping (Latin, Greek and Cyrillic guaranteed) with data generated into the library itself, so the result is identical in every locale and shell and cannot vary between conforming `awk` implementations (see [Testing](#testing) for the `awk` implementations actually verified); valid code points without a mapping (emoji, CJK, symbols) are preserved unchanged and invalid UTF-8 is rejected with status `1`.
 - **Runtime preflight**: `system_is_root`, `system_has_command` and `system_tmpdir` cover effective privilege, command availability and a validated temporary-directory base. They do not report system information, manage services or create temporary files.
@@ -21,13 +21,15 @@
 
 ### User Installation (Default, no `sudo` required)
 
-By default, POSHLI installs to `~/.local/lib/poshli/`:
+By default, POSHLI installs the core bundle and the optional terminal bundle to `~/.local/lib/poshli/`:
 
 ```sh
 git clone https://github.com/gonzalofdz/poshli.git
 cd poshli
 make install
 ```
+
+Use `make install-core` to install only the core `poshli.sh`.
 
 ### Global System Installation (Optional)
 
@@ -47,7 +49,7 @@ sudo apt install ./poshli_0.6.0-1_all.deb
 sudo dpkg -i poshli_0.6.0-1_all.deb
 ```
 
-The package installs the bundle at `/usr/share/poshli/poshli.sh`.
+The package installs the core bundle at `/usr/share/poshli/poshli.sh` and the optional terminal bundle at `/usr/share/poshli/poshli-term.sh`.
 
 ### Uninstallation
 
@@ -63,10 +65,11 @@ sudo make uninstall PREFIX=/usr/local
 
 ### Vendoring Mode (No installation)
 
-You can also copy the generated `poshli.sh` file directly into your own repository:
+You can also copy the generated `poshli.sh` file directly into your own repository. If you use the optional terminal module, copy `poshli-term.sh` next to it:
 
 ```sh
 cp poshli.sh /path/to/your/project/lib/poshli.sh
+cp poshli-term.sh /path/to/your/project/lib/poshli-term.sh
 ```
 
 ---
@@ -89,11 +92,16 @@ In any standard POSIX shell script, source the library using the dot (`.`) comma
 
 # Or relative loading when vendored:
 # . "./lib/poshli.sh"
+
+# Optional terminal information module (separate bundle, not part of poshli.sh):
+# . "$HOME/.local/lib/poshli/poshli-term.sh"
 ```
+
+> **Optional module**: `poshli-term.sh` is not loaded by `poshli.sh` and is not required by the core. Load it explicitly only when you need terminal information. It does not emit colours, cursor movement, spinners or progress output.
 
 > **Note on Namespaces**: POSHLI exports namespaced functions (`str_trim`, `fs_is_file`, `encoding_base64_encode`, ...) into the shell's global function table for maximum ease of use. The module prefixes keep collisions unlikely, but ensure your scripts do not define conflicting function names.
 
-> **Modular sources**: The `src/` directory contains the individual modules (`core.sh`, `num.sh`, `fs.sh`, `system.sh`, `case_data.sh`, `str.sh`, `encoding.sh`). Each module is self-contained and can be sourced on its own during development (`str.sh` needs `src/case_data.sh` for `str_lower`/`str_upper`), but the supported distribution format is the generated `poshli.sh` bundle.
+> **Modular sources**: The `src/` directory contains the individual modules (`core.sh`, `num.sh`, `fs.sh`, `system.sh`, `term.sh`, `case_data.sh`, `str.sh`, `encoding.sh`). Each module is self-contained and can be sourced on its own during development (`str.sh` needs `src/case_data.sh` for `str_lower`/`str_upper`), but the supported distribution format is the generated `poshli.sh` bundle. `src/term.sh` is distributed separately as the optional `poshli-term.sh`.
 
 ---
 
@@ -247,7 +255,7 @@ The repository includes a `debian/` directory with packaging files for the `posh
 - `0.6.0` — upstream Poshli version (`POSHLI_VERSION`).
 - `-1` — first Debian packaging revision of this upstream version; it declares `awk` in `Build-Depends` and a real `awk` provider in `Depends`.
 
-The packaging files specify `/usr/share/poshli/poshli.sh` as the install location. The package has **not** been uploaded to the Debian archive; it is distributed as a local/GitHub artifact.
+The published `0.6.0-1` package installs `/usr/share/poshli/poshli.sh`. The working-tree packaging for the next release also installs `/usr/share/poshli/poshli-term.sh` for the optional terminal module. The package has **not** been uploaded to the Debian archive; it is distributed as a local/GitHub artifact.
 
 ---
 
@@ -288,8 +296,8 @@ A huge, fragile, or hard-to-maintain POSIX implementation is not automatically b
 
 ### Current dependency status
 
-- **Required at runtime**: a POSIX shell and the POSIX utilities `od`, `awk`, `wc` and `id` (the test suite additionally uses `tr` and other standard tools). `id` is used only by `system_is_root`; the rest of the library does not invoke it. `od`, `wc` and `id` come from `coreutils` (Essential); `awk` is a virtual package provided by `mawk`, `gawk` or `original-awk`. The Debian package declares `Build-Depends: awk` and `Depends: mawk | gawk | original-awk`, so a provider is declared explicitly rather than assumed. No Python, Perl or Node.js dependency is introduced at runtime.
-- **Non-POSIX exceptions (level 4)**: none at runtime. `encoding_base64_encode`/`encoding_base64_decode` are implemented with `od`, `wc`, `awk` and the shell `printf`; the external `base64` command (not specified by POSIX) is not used; see [Encoding](#4-encoding-encodingsh).
+- **Required at runtime**: a POSIX shell and the POSIX utilities `od`, `awk`, `wc` and `id` (the test suite additionally uses `tr` and other standard tools). `id` is used only by `system_is_root`; the rest of the core library does not invoke it. The optional terminal module additionally uses the POSIX utility `tty`; it does not use `tput`, `stty` or terminfo. `od`, `wc`, `id` and `tty` come from `coreutils` on Linux (Essential); `awk` is a virtual package provided by `mawk`, `gawk` or `original-awk`. The Debian package declares `Build-Depends: awk` and `Depends: mawk | gawk | original-awk`, so a provider is declared explicitly rather than assumed. No Python, Perl or Node.js dependency is introduced at runtime.
+- **Non-POSIX exceptions (level 4)**: none at runtime. `encoding_base64_encode`/`encoding_base64_decode` are implemented with `od`, `wc`, `awk` and the shell `printf`; the external `base64` command (not specified by POSIX) is not used; see [Encoding](#4-encoding-encodingsh). The optional terminal module does not use `tput`, `stty`, `infocmp`, terminfo or any other non-POSIX terminal interface.
 - **Development only**: Python 3 generates the case-mapping data (`tools/gen_case.py`); it is never a runtime dependency. The generated data is derived from the Unicode Character Database, Unicode 15.0.0, under the Unicode License Agreement - Data Files and Software (2016) (`Unicode-DFS-2016`).
 
 ### Per-function dependency classification
@@ -307,6 +315,9 @@ Every public function is classified with the [dependency levels](#dependency-lev
 | `system_is_root` | 2 | `id` | Uses `id -u` (level 2); fails closed when `id` cannot be queried. It does not use `$EUID` or `whoami`. |
 | `system_has_command` | 1 | none | Shell builtin `command -v`; resolves external commands, builtins, functions and aliases, without executing them. |
 | `system_tmpdir` | 1 | none | `test` (level 1). Validates `TMPDIR` or `/tmp`; it does not create files or directories. |
+| `term_is_tty [fd]` | 1 | none | Shell `test -t`; accepts fd 0-9, default 1. Optional module only. |
+| `term_type` | 1 | none | Reads `TERM`; rejects empty values and C0/DEL controls. Optional module only. |
+| `term_ttyname` | 2 | `tty` | Uses the POSIX utility `tty` over stdin; the name is opaque. Optional module only. |
 | `str_empty`, `str_trim`, `str_starts_with`, `str_ends_with`, `str_contains`, `str_replace`, `str_remove_prefix`, `str_remove_suffix`, `str_repeat`, `str_join`, `str_quote` | 1 | none | Pure POSIX shell (`test`, `case`, parameter expansion, `printf`, `shift`). |
 | `str_lower`, `str_upper` | 2 | `od`, `awk`, shell `printf` | Implemented by a private internal helper; the mapping data (`src/case_data.sh`) is embedded in the library, not an external dependency. |
 | `str_len` | 2 | `od`, `awk` | UTF-8 validation and code-point counting over byte numbers. |
@@ -463,6 +474,58 @@ The module provides the small set of preflight primitives an application needs b
 
 ---
 
+### 6. Terminal Information (`term.sh`, optional bundle)
+
+The terminal module is **optional and separate** from the core bundle. `poshli.sh` does not load it, and the core does not depend on it. Load `poshli-term.sh` explicitly when you need to inspect the terminal. The module only captures information: it does not emit colours, escape sequences, cursor movement, spinners or progress output, and it does not modify traps, shell options, file descriptors or terminal settings.
+
+| Function | Description |
+| :--- | :--- |
+| `term_is_tty [fd]` | Returns 0 if the file descriptor is associated with a terminal, and 1 otherwise. `fd` is optional and defaults to 1; only a single digit 0-9 is accepted. Silent predicate. |
+| `term_type` | Prints the value of `TERM` followed by one newline. Returns 1 with no stdout when `TERM` is unset, empty, or contains a C0 control byte (including LF, CR, TAB and ESC) or DEL. The value is opaque and is not interpreted. |
+| `term_ttyname` | Prints the name of the terminal associated with standard input, followed by one newline. Returns 1 with no stdout when stdin is not a terminal. If `tty` fails, returns an empty or multi-line result, or returns a name containing a control byte, it returns 1 with a diagnostic on stderr and no stdout. The name is opaque. |
+
+*`term_is_tty` is a predicate and returns exactly 0 or 1. `term_type` and `term_ttyname` are informational getters and return 0 or 1; they have no mandatory argument, so they do not use status 2. Extra arguments are ignored.*
+
+Load the optional bundle explicitly; it is not part of `poshli.sh`:
+
+```sh
+. "$HOME/.local/lib/poshli/poshli-term.sh"   # user installation
+# . "/usr/local/lib/poshli/poshli-term.sh"   # system installation
+# . "/usr/share/poshli/poshli-term.sh"       # Debian package
+```
+
+Typical use:
+
+```sh
+if term_is_tty 1; then
+	printf 'stdout is a terminal\n'
+else
+	printf 'stdout is redirected\n'
+fi
+
+term=$(term_type) || term=unknown
+printf 'TERM=%s\n' "$term"
+
+name=$(term_ttyname) || name=not-a-terminal
+printf 'stdin terminal: %s\n' "$name"
+```
+
+Return-code details:
+
+- **`term_is_tty`** returns `0` only when the descriptor is open and associated with a terminal. A missing, empty, non-numeric or multi-digit argument returns `1`; a closed descriptor also returns `1`. The predicate writes nothing to stdout or stderr.
+- **`term_type`** returns `0` and prints `TERM` verbatim when it is non-empty and contains no C0 control bytes or DEL. It returns `1` with no stdout when `TERM` is unset, empty or rejected. A write failure returns `1` with a diagnostic on stderr.
+- **`term_ttyname`** returns `0` and prints the opaque terminal name when stdin is a terminal and `tty(1)` succeeds. It returns `1` with no stdout when stdin is not a terminal, when `tty` fails, when the result is empty or multi-line, when the result contains a control byte, or when the result cannot be written. Tool and write failures are diagnosed on stderr; the "not a terminal" case is silent.
+
+> **Terminal limits**: the module does not measure the real terminal width or height; POSIX offers no shell-level API for that. `COLUMNS` and `LINES` are preferences, not measurements, and are deliberately not exposed as functions. The module does not query colours, capabilities, cursor position, terminal speed or terminfo, and it does not use `tput`, `stty` or `infocmp`. `term_ttyname` queries stdin only: capturing the name of stdout or stderr inside `$(...)` is not portable because command substitution replaces stdout with a pipe.
+>
+> **No global effects**: the functions do not install traps, change shell options, modify `IFS`, `umask`, `PWD`, `TERM`, `COLUMNS` or `LINES`, close or renumber file descriptors, or change terminal settings. Internal temporaries are unset on success and failure.
+>
+> **Control characters**: `term_type` and `term_ttyname` reject C0 controls (`0x01`-`0x1F`) and DEL (`0x7F`). This prevents a value that a caller later prints from injecting escape sequences or changing the terminal state.
+>
+> **Portability**: `test -t` and `tty(1)` are POSIX. The module does not depend on `tput`, `stty` or terminfo, so differences in terminal databases cannot change its behaviour. The terminal name is opaque and may differ between Linux, BSD, macOS and Cygwin; callers must not assume a particular path format. The optional bundle is covered by `tests/test_term.sh` and by the separate `term-spike` workflow.
+
+---
+
 ## Unicode Support
 
 POSHLI distinguishes three concepts that are often all called "length":
@@ -554,17 +617,18 @@ fi
 
 ## Testing
 
-POSHLI includes a self-contained automated test suite that runs under standard POSIX shells and uses only standard utilities. The number of tests adapts to the environment: locale-dependent tests run only when a UTF-8 locale is available, and permission-sensitive tests are skipped when the suite runs as root. The reported total is therefore environment-dependent; the current suite contains 831 tests. The case-mapping tests are environment-independent, because `str_lower`/`str_upper` never consult the locale or any Unicode behavior of the `awk` implementation and the expectations are fixed vectors:
+POSHLI includes a self-contained automated test suite that runs under standard POSIX shells and uses only standard utilities. The number of tests adapts to the environment: locale-dependent tests run only when a UTF-8 locale is available, and permission-sensitive tests are skipped when the suite runs as root. The reported total is therefore environment-dependent; the current suite contains 905 tests. The case-mapping tests are environment-independent, because `str_lower`/`str_upper` never consult the locale or any Unicode behavior of the `awk` implementation and the expectations are fixed vectors:
 
 ```sh
 # Run test suite against modular sources (src/):
 make test
 
-# Run test suite directly against the single-file bundle (poshli.sh):
+# Run test suite directly against the generated bundles:
 make test-bundle
 
-# Verify the committed bundle is synchronized with src/:
+# Verify the committed bundles are synchronized with their sources:
 make check-bundle
+make check-bundle-term
 
 # Check that README documents every public function and the version metadata:
 make api-inventory
@@ -573,7 +637,7 @@ make api-inventory
 make check-bashisms
 ```
 
-> **Current validation (2026-12-03, 0.6.0 working tree):** the suite contains **831 tests** (226 `num`, 74 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). The full suite passed with no failures in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle (**18 executions, 831/831, no skips**), plus BusyBox 1.36.1 `sh` with its own `awk` over sources and bundle (**2 executions, 823/823, one documented `[SKIP]` per execution**: the forced UID branches of `system_is_root`, because this BusyBox build resolves `id` as an applet and ignores the PATH shim; the eight skipped assertions are not counted). Without a UTF-8 locale (`LC_ALL=C LANG=C`), sources passed **831/831**. A simulated-`root` run (an `id -u` shim, not a real root session) produced **825/825 with 4 documented skips** (the two `fs` permission checks plus the two `system_tmpdir` permission checks; the skipped assertions are not counted). The harness self-check with `POSHLI_TEST_PRINTF_WERR=0` records **21 skips** and **810/831**; with `=1` it runs **831/831**. `make api-inventory` reports 36 public functions and 7 modules; `make check-bashisms`, `tools/ci/shellcheck.sh` and `make check-bundle` pass. `ksh93`, `mksh` and BWK `original-awk` were not installed locally; CI covers `ksh93`/`mksh`. These are local measurements, not a certification of every platform. Phase 6 CI on `afab95f`: `tests` run **46615708107** green (11/11 jobs) and `portability` run **46615708000** green (5/5 jobs). Final Phase 7 CI on `c160645`: `tests` run **46621607742** green (11/11 jobs) and `portability` run **46621607674** green (5/5 jobs).
+> **Current validation (2026-12-07, 0.6.0 working tree):** the suite contains **905 tests** (226 `num`, 74 `fs`, 50 `system`, 69 `term`, 303 `str`, 151 `encoding`, 32 guards). The full suite passed with no failures in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle (**18 executions, 905/905, no skips**), plus BusyBox 1.36.1 `sh` with its own `awk` over sources and bundle (**2 executions, 897/897, one documented `[SKIP]` per execution**: the forced UID branches of `system_is_root`, because this BusyBox build resolves `id` as an applet and ignores the PATH shim; the eight skipped assertions are not counted). Without a UTF-8 locale (`LC_ALL=C LANG=C`), sources and bundle passed **905/905**. `make api-inventory` reports 39 public functions and 8 modules; `make check-bashisms`, `tools/ci/shellcheck.sh`, `make check-bundle` and `make check-bundle-term` pass. The optional terminal module is exercised by `tests/test_term.sh`, including pty success and failure paths when `script(1)` is available. `ksh93`, `mksh` and BWK `original-awk` were not installed locally; CI covers `ksh93`/`mksh`. These are local measurements, not a certification of every platform. The separate `term-spike` workflow is new and has not been executed yet; macOS, BSD and Cygwin terminal compatibility therefore remains unverified until that workflow runs. Phase 6 CI on `afab95f`: `tests` run **46615708107** green (11/11 jobs) and `portability` run **46615708000** green (5/5 jobs). Final Phase 7 CI on `c160645`: `tests` run **46621607742** green (11/11 jobs) and `portability` run **46621607674** green (5/5 jobs).
 >
 > **`awk` implementation coverage (designed vs. verified)**: the library's `awk` code uses only POSIX `awk` features and never the locale, so its results are designed not to vary between conforming `awk` implementations. The matrix was re-executed **manually on 2026-11-21** in Ubuntu 24.04 with `dash` 0.5.12-6ubuntu5, `bash` 5.2.21-2ubuntu4 (`--posix`), GNU awk 5.2.1-2ubuntu0.1, `mawk` 1.3.4.20240123-1build1 and BusyBox 1.36.1-6ubuntu3.1. Every run executed the full suite (611 tests) with **611/611 passing and no skips**:
 >

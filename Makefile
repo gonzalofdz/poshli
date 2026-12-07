@@ -10,14 +10,18 @@ PREFIX ?= $(HOME)/.local
 DESTDIR ?=
 POSHLI_TEST_SHELL ?= /bin/sh
 BUNDLE_OUTPUT ?= poshli.sh
+TERM_BUNDLE_OUTPUT ?= poshli-term.sh
 BUNDLE_SOURCES = src/core.sh src/num.sh src/fs.sh src/system.sh src/case_data.sh src/str.sh src/encoding.sh
+TERM_BUNDLE_SOURCES = src/term.sh
 LIBDIR = $(DESTDIR)$(PREFIX)/lib/poshli
 
-.PHONY: all bundle check-bundle check-bashisms api-inventory case-data test test-bundle install uninstall clean
+.PHONY: all bundle bundle-term check-bundle check-bundle-term check-bashisms api-inventory case-data test test-bundle install install-core uninstall clean
 
-all: bundle
+all: bundle bundle-term
 
 bundle: $(BUNDLE_OUTPUT)
+
+bundle-term: $(TERM_BUNDLE_OUTPUT)
 
 $(BUNDLE_OUTPUT): $(BUNDLE_SOURCES) Makefile
 	@printf 'Generating %s bundle...\n' "$@"
@@ -41,6 +45,27 @@ check-bundle:
 		exit 1; \
 	fi
 
+$(TERM_BUNDLE_OUTPUT): $(TERM_BUNDLE_SOURCES) Makefile
+	@printf 'Generating %s bundle...\n' "$@"
+	@rm -f "$@.tmp"
+	@printf '#!/bin/sh\n#\n# POSHLI optional terminal module\n#\n# SPDX-License-Identifier: LGPL-3.0-only\n# Copyright (C) 2017-2018, 2026 Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>\n# This file is part of POSHLI. See LICENSE for the full license text.\n#\n# This optional bundle is not part of poshli.sh. Load it explicitly.\n#\n' > "$@.tmp"
+	@awk '/^[[:space:]]*#/ { next } { print }' $(TERM_BUNDLE_SOURCES) >> "$@.tmp"
+	@chmod 644 "$@.tmp"
+	@mv -f "$@.tmp" "$@"
+	@printf '%s generated successfully.\n' "$@"
+
+check-bundle-term:
+	@tmp="poshli-term.sh.check.$$$$"; \
+	trap 'rm -f "$$tmp"' 0 1 2 3 6 15; \
+	rm -f "$$tmp"; \
+	$(MAKE) --no-print-directory bundle-term TERM_BUNDLE_OUTPUT="$$tmp" >/dev/null || exit 1; \
+	if cmp -s "$$tmp" poshli-term.sh; then \
+		printf 'poshli-term.sh is synchronized with src/term.sh.\n'; \
+	else \
+		printf 'ERROR: poshli-term.sh is out of date with src/term.sh. Run "make bundle-term".\n' >&2; \
+		exit 1; \
+	fi
+
 check-bashisms:
 	@sh tools/ci/check_bashisms.sh
 
@@ -53,13 +78,21 @@ case-data:
 	@mv -f src/case_data.sh.tmp src/case_data.sh
 	@printf 'src/case_data.sh generated successfully.\n'
 
-test: bundle
+test: bundle bundle-term
 	@POSHLI_TEST_SHELL="$(POSHLI_TEST_SHELL)" $(POSHLI_TEST_SHELL) ./tests/run_all.sh
 
-test-bundle: bundle
+test-bundle: bundle bundle-term
 	@POSHLI_TEST_BUNDLE=1 POSHLI_TEST_SHELL="$(POSHLI_TEST_SHELL)" $(POSHLI_TEST_SHELL) ./tests/run_all.sh
 
-install: bundle
+install: bundle bundle-term
+	@printf 'Installing poshli.sh and poshli-term.sh to %s...\n' "$(LIBDIR)"
+	@mkdir -p "$(LIBDIR)"
+	@cp poshli.sh "$(LIBDIR)/poshli.sh"
+	@cp poshli-term.sh "$(LIBDIR)/poshli-term.sh"
+	@chmod 644 "$(LIBDIR)/poshli.sh" "$(LIBDIR)/poshli-term.sh"
+	@printf 'Successfully installed poshli.sh and poshli-term.sh to %s\n' "$(LIBDIR)"
+
+install-core: bundle
 	@printf 'Installing poshli.sh to %s...\n' "$(LIBDIR)"
 	@mkdir -p "$(LIBDIR)"
 	@cp poshli.sh "$(LIBDIR)/poshli.sh"
@@ -67,10 +100,10 @@ install: bundle
 	@printf 'Successfully installed poshli.sh to %s/poshli.sh\n' "$(LIBDIR)"
 
 uninstall:
-	@printf 'Removing %s/poshli.sh...\n' "$(LIBDIR)"
-	@rm -f "$(LIBDIR)/poshli.sh"
+	@printf 'Removing %s/poshli.sh and %s/poshli-term.sh...\n' "$(LIBDIR)" "$(LIBDIR)"
+	@rm -f "$(LIBDIR)/poshli.sh" "$(LIBDIR)/poshli-term.sh"
 	@rmdir "$(LIBDIR)" 2>/dev/null || true
 	@printf 'Successfully uninstalled poshli.\n'
 
 clean:
-	@rm -f poshli.sh.tmp poshli.sh.check.*
+	@rm -f poshli.sh.tmp poshli.sh.check.* poshli-term.sh.tmp poshli-term.sh.check.*

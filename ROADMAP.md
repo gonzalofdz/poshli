@@ -8,7 +8,7 @@ Practical, living record of Poshli development: what is done, what is active, an
 
 These are deliberate design choices to keep unless new evidence and tests justify a change:
 
-- Modular sources in `src/`, distributed as a single generated `poshli.sh` bundle.
+- Modular sources in `src/`, distributed as a generated core `poshli.sh` bundle plus an optional `poshli-term.sh` bundle.
 - POSIX-first runtime: POSIX shell plus `od`, `awk` and `wc`; no external `base64`, Python, Perl or Node.js at runtime.
 - Deterministic byte-oriented UTF-8 transport (`od` numbers → POSIX `awk` → `printf` bytes), independent of the locale.
 - Unicode case data generated at development time and pinned in the project.
@@ -76,25 +76,26 @@ These are deliberate design choices to keep unless new evidence and tests justif
 - [x] **Fase 7 — consolidation and release preparation (2026-12-01).** Phase 6 is committed and green in CI. Fase 7 adds the `api_inventory.sh` and `check_bashisms.sh` gates (wired into the `shellcheck` CI job and `make`), aligns the audit decisions and documentation with the implemented state, prepares version `0.6.0` and validates the Debian package. Commits: `5483dbe` (gates), `b0720f2` (status reconciliation), `0081d73` (release `0.6.0`), `c160645` (CI reliability: serialized macOS matrix). Local final validation: **20 executions, 777/777**, no UTF-8 locale **777/777**, simulated root **775/777** with the two documented permission skips, harness self-check **20 skips / 757/777** (`POSHLI_TEST_PRINTF_WERR=0`) and **777/777** (`=1`); Debian `0.6.0-1` builds with tests and Lintian is clean. CI on `c160645`: `tests` run **46621607742** green (11/11 jobs) and `portability` run **46621607674** green (5/5 jobs). A transient `awk-matrix (busybox)` failure on `fd614e4` did not reproduce in five local repeats or in the next CI run; the macOS matrix is now serialized to avoid runner contention. `term.sh` is deferred to Phase 8 with explicit entry conditions.
 - [x] **POSHLI 0.6.0 published (2026-12-01).** Annotated tag `v0.6.0` (object `5b846b98bdae5d7bf6e5c50ecdf9b45965ad30b6`) points to `8c64b0d`; GitHub Release [`v0.6.0`](https://github.com/gonzalofdz/poshli/releases/tag/v0.6.0) (id `464595511`) is published with `poshli_0.6.0-1_all.deb` (30 794 bytes, SHA-256 `11bbd81809d43f9b1d04df7912e9d601bcbe133fe4b8445b11bb26827de307d6`). The downloaded asset is byte-identical to the validated package. Release notes record the six new functions, the Phase 7 quality gates and the validation/CI evidence.
 - [x] Post-release CI hardening (2026-12-01, master only; library unchanged): the failure-injection shims now probe that the selected `awk`/`od`/`wc` actually behaves as the external shim before trusting `PATH`, and otherwise use the function shim. This removes the intermittent mksh shim-selection failures observed after publication; the tagged release remains `8c64b0d`.
-- [x] **Phase 8 — minimal `system.sh` runtime support (2026-12-03).** Added the core module `src/system.sh` with `system_is_root`, `system_has_command` and `system_tmpdir`; it covers privilege, command availability and a validated temporary-directory base only. It does not report system information, manage services, access generic environment variables or create temporary files. The bundle is synchronized, the API inventory reports 36 public functions and 7 modules, and the suite contains **831 tests**. Local matrix: **18 executions at 831/831** (three shells × three `awk` implementations × sources/bundle, no skips) and **2 BusyBox `sh` executions at 823/823 with one documented `[SKIP]` each** (the forced UID branch, because BusyBox ignores the `id` PATH shim). No UTF-8 locale (sources, `dash`): **831/831**; simulated root (sources, `dash`): **825/825 with 4 documented skips**; harness self-check (sources, `dash`): **21 skips / 810/831** with `POSHLI_TEST_PRINTF_WERR=0`. `api_inventory`, `checkbashisms`, ShellCheck and `make check-bundle` pass. `POSHLI_VERSION` remains `0.6.0`; no release was prepared or published. Phase 8 is closed; `term.sh` remains deferred under the entry conditions in *Deferred*.
+- [x] **Phase 8 — minimal `system.sh` runtime support (2026-12-03).** Added the core module `src/system.sh` with `system_is_root`, `system_has_command` and `system_tmpdir`; it covers privilege, command availability and a validated temporary-directory base only. It does not report system information, manage services, access generic environment variables or create temporary files. The bundle is synchronized, the API inventory reports 36 public functions and 7 modules, and the suite contains **831 tests**. Local matrix: **18 executions at 831/831** (three shells × three `awk` implementations × sources/bundle, no skips) and **2 BusyBox `sh` executions at 823/823 with one documented `[SKIP]` each** (the forced UID branch, because BusyBox ignores the `id` PATH shim). No UTF-8 locale (sources, `dash`): **831/831**; simulated root (sources, `dash`): **825/825 with 4 documented skips**; harness self-check (sources, `dash`): **21 skips / 810/831** with `POSHLI_TEST_PRINTF_WERR=0`. `api_inventory`, `checkbashisms`, ShellCheck and `make check-bundle` pass. `POSHLI_VERSION` remains `0.6.0`; no release was prepared or published. Phase 8 is closed; the informational terminal module was delivered later (next entry), while CLI feedback remains deferred.
+- [x] **Informational terminal module (2026-12-07).** Added the optional `src/term.sh` and `poshli-term.sh` with `term_is_tty`, `term_type` and `term_ttyname`. Scope is capture-only: no colours, cursor movement, spinners, progress, traps, background processes or terminal state changes. `poshli.sh` does not include it; the core has no `term_`/`tty` references. Added `tests/test_term.sh` (69 tests, including pty success/failure through `script(1)`), `make bundle-term`/`check-bundle-term`, API-inventory boundary checks, and a separate non-blocking `term-spike` workflow for Linux, macOS, FreeBSD, OpenBSD, NetBSD and Cygwin. Local suite: **905 tests**, **20 executions at 18×905/905 and 2×897/897 with one documented `[SKIP]` each**; C locale **905/905**. CI for the new workflow has not run yet, so external terminal compatibility remains unverified.
 
 ## Next
 
-No functional block is approved. Phase 8 is closed; `term.sh` remains deferred until a real consumer exists and the entry conditions in *Deferred* are met.
+No functional block is approved. The informational terminal module is complete; CLI feedback and formatting remain deferred until a real consumer exists and the entry conditions in *Deferred* are met.
 
 ## Deferred
 
-**`term.sh` and CLI feedback components — deferred, with entry conditions.** The minimal `system.sh` module is complete; `term.sh` remains deferred. Do not start `term.sh` until a real consumer exists and the design below is approved.
+**`term.sh` CLI feedback and formatting components — deferred, with entry conditions.** The informational module (`term_is_tty`, `term_type`, `term_ttyname`) is complete and optional. Do not add formatting, colours, cursor movement, spinners or progress until a real consumer exists and the design below is approved.
 
-- [ ] **Entry conditions for `term.sh`:**
+- [ ] **Entry conditions for terminal feedback components:**
   - a concrete consumer in the repository that requires terminal feedback;
   - deterministic modes (`auto`/`always`/`never`) and documented precedence for `TERM`, `NO_COLOR` and `[ -t 1 ]`;
   - a portable test strategy for the TTY branch (pty via Linux `script`, with documented BSD/macOS differences) plus forced non-TTY coverage;
   - no global traps installed by the library; a documented lifecycle for spinners and cleanup;
-  - distribution as a separate optional bundle, not in the Core bundle;
+  - distribution as a separate optional bundle, never in the Core bundle;
   - explicit terminal-dependency classification in the README dependency table.
-- [ ] Design the minimal API for `term.sh` (only after the entry conditions are met).
-- [ ] Implement `term.sh` as an optional bundle.
+- [x] Implement the informational `term.sh` module as an optional bundle (`term_is_tty`, `term_type`, `term_ttyname`).
+- [ ] Design the formatting/feedback API (only after the entry conditions are met).
 - [ ] Add simple CLI feedback components: spinners, animated indicators, progress, line updates, basic success/error/warning states.
 
 ## Later

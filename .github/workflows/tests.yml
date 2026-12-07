@@ -26,7 +26,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y busybox
 
       - name: Verify bundle is synchronized with src/
-        run: make check-bundle
+        run: make check-bundle && make check-bundle-term
 
       - name: Run test suite
         run: make test POSHLI_TEST_SHELL="${{ matrix.shell }}"
@@ -88,7 +88,7 @@ jobs:
           esac
 
       - name: Verify bundle is synchronized with src/
-        run: make check-bundle
+        run: make check-bundle && make check-bundle-term
 
       - name: Run test suite (sources)
         run: make test POSHLI_TEST_SHELL=dash
@@ -140,7 +140,7 @@ jobs:
           esac
 
       - name: Verify bundle is synchronized with src/
-        run: make check-bundle
+        run: make check-bundle && make check-bundle-term
 
       - name: Run suite (sources)
         run: make test POSHLI_TEST_SHELL="${{ matrix.shell }}"
