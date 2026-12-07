@@ -315,6 +315,14 @@ _term_pty_run() {
 	[ -n "$_term_pty_status" ] || _term_pty_status=99
 }
 
+# OpenBSD and NetBSD script(1) do not provide a reliable command-output
+# capture for these pty assertions (started/done lines, lost output and
+# control bytes). The non-TTY tests still run; record the pty branch as a
+# documented skip on those platforms.
+case $(uname -s 2>/dev/null || :) in
+OpenBSD|NetBSD) _term_script_kind= ;;
+esac
+
 if [ -n "$_term_script_kind" ]; then
 	_term_pty_run ok
 	assert_status 0 "$_term_pty_status" "pty: term_ttyname returns 0"

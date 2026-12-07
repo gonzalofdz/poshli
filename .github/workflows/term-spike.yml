@@ -63,7 +63,8 @@ jobs:
           sw_vers
           uname -a
           /bin/sh -c 'echo "sh BASH_VERSION=${BASH_VERSION:-none}"'
-          command -v script tty
+          command -v script
+          command -v tty
           script --version 2>&1 | sed -n '1p' || true
           locale
       - name: Verify architecture
@@ -86,7 +87,8 @@ jobs:
           run: |
             set -e
             uname -a
-            command -v script tty
+            command -v script
+            command -v tty
             sh tools/ci/portability_run.sh "term spike, FreeBSD" sh tools/spike/run_term_spike.sh --verify
 
   openbsd:
@@ -106,7 +108,8 @@ jobs:
             set -e
             export PATH="/usr/local/bin:$PATH"
             uname -a
-            command -v script tty
+            command -v script
+            command -v tty
             sh tools/ci/portability_run.sh "term spike, OpenBSD" sh tools/spike/run_term_spike.sh --verify
 
   netbsd:
@@ -126,7 +129,8 @@ jobs:
             set -e
             export PATH="/usr/pkg/bin:$PATH"
             uname -a
-            command -v script tty
+            command -v script
+            command -v tty
             sh tools/ci/portability_run.sh "term spike, NetBSD" sh tools/spike/run_term_spike.sh --verify
 
   cygwin:

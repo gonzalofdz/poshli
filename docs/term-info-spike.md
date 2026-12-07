@@ -161,7 +161,7 @@ En macOS, FreeBSD, OpenBSD, NetBSD o Cygwin:
 sh tools/spike/run_term_spike.sh --verify > /tmp/term-info-$(uname -s).txt 2>&1
 ```
 
-El runner detecta la sintaxis de `script`: util-linux (`-qec`), BSD/macOS (`-q /dev/null`), NetBSD (`-q -c`) y OpenBSD (`-c`). La detección exige que el comando se ejecute y que su salida se capture; un `script` que acepta las opciones pero no ejecuta el comando se trata como no disponible. Si `script` no está disponible o no funciona, los casos TTY se registran como `[SKIP]` y no se deben interpretar como éxito.
+El runner detecta la sintaxis de `script`: util-linux (`-qec`), BSD/macOS (`-q /dev/null`), NetBSD (`-q -c`) y OpenBSD (`-c`). La detección exige que el comando se ejecute y que su salida se capture; un `script` que acepta las opciones pero no ejecuta el comando se trata como no disponible. En OpenBSD y NetBSD la captura de pty de `script(1)` no es fiable para estos contextos (líneas started/done, salida perdida y bytes de control), así que el workflow y `tests/test_term.sh` registran la rama pty como `[SKIP]` documentado en esas plataformas; las pruebas sin TTY siguen ejecutándose. Si `script` no está disponible o no funciona, los casos TTY se registran como `[SKIP]` y no se deben interpretar como éxito.
 
 ## 11. Comandos ejecutados
 

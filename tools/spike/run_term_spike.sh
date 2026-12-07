@@ -65,6 +65,12 @@ _script_marker() {
 	esac
 }
 
+_platform=$(uname -s 2>/dev/null || :)
+_pty_platform_skip=0
+case $_platform in
+OpenBSD|NetBSD) _pty_platform_skip=1 ;;
+esac
+
 _script_kind=
 if command -v script >/dev/null 2>&1; then
 	_script_out=$(script -qec 'printf marker' /dev/null 2>/dev/null)
@@ -419,7 +425,10 @@ while IFS= read -r _shell_spec; do
 	printf '========================================\n'
 
 	_pty_skipped=0
-	if [ "$_verify" -eq 1 ] && [ -z "$_script_kind" ]; then
+	if [ "$_verify" -eq 1 ] && [ "$_pty_platform_skip" -eq 1 ]; then
+		_pty_skipped=1
+		printf '  [SKIP] pty: %s script(1) capture is not reliable\n' "$_platform"
+	elif [ "$_verify" -eq 1 ] && [ -z "$_script_kind" ]; then
 		_verify_failed=$((_verify_failed + 1))
 		_pty_skipped=1
 		printf '  [FAIL] script(1) is unavailable; TTY contexts cannot be verified\n'
