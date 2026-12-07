@@ -151,7 +151,7 @@ Tras la revisión del spike se implementó el módulo opcional:
 - `tests/test_term.sh` cubre las tres funciones, incluidos pty, shims y ausencia de efectos globales.
 - `term-spike.yml` queda como workflow no bloqueante para Linux, macOS, BSD y Cygwin.
 
-La API pública existe ya en el árbol de trabajo, pero la versión sigue siendo `0.6.0` y no se ha preparado release. La compatibilidad externa (macOS, BSD, Cygwin) sigue pendiente de ejecutar el workflow.
+La API pública existe ya en el árbol de trabajo, pero la versión sigue siendo `0.6.0` y no se ha preparado release. El workflow `term-spike` del commit `4711d84` está verde (run **47726559655**, 7/7 jobs): Linux 648/648 por locale, Cygwin 432/432, macOS 324/324 por arquitectura, FreeBSD 216/216 y OpenBSD/NetBSD 152/152 con 2 skips pty documentados cada uno.
 
 ## 10. Validación externa pendiente
 
