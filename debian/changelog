@@ -1,3 +1,12 @@
+poshli (0.7.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Add system_is_root, system_has_command and system_tmpdir.
+  * Keep a single generated bundle (poshli.sh); no additional runtime
+    dependency is introduced.
+
+ -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Mon, 07 Dec 2026 12:00:00 +0100
+
 poshli (0.6.0-1) unstable; urgency=medium
 
   * New upstream release.

@@ -42,9 +42,9 @@ sudo make install PREFIX=/usr/local
 The repository also provides a Debian binary package. It is not part of the Debian archive; install the local file explicitly:
 
 ```sh
-sudo apt install ./poshli_0.6.0-1_all.deb
+sudo apt install ./poshli_0.7.0-1_all.deb
 # or:
-sudo dpkg -i poshli_0.6.0-1_all.deb
+sudo dpkg -i poshli_0.7.0-1_all.deb
 ```
 
 The package installs the bundle at `/usr/share/poshli/poshli.sh`.
@@ -185,7 +185,7 @@ POSHLI follows Semantic Versioning using the format:
 MAJOR.MINOR.PATCH
 ```
 
-The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-coresh)) and is currently `0.6.0`.
+The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-coresh)) and is currently `0.7.0`.
 
 ### Pre-1.0.0 development
 
@@ -209,7 +209,7 @@ Used for bug fixes, corrections of incorrect behavior, internal improvements tha
 1.0.0 → 1.1.0
 ```
 
-Used for new functionality, new public functions, new compatible modules, and extended capabilities that keep the existing API intact. For example, adding `num_clamp`, `str_repeat`, `str_width` or `term.sh` while preserving existing names and behavior.
+Used for new functionality, new public functions, new compatible modules, and extended capabilities that keep the existing API intact. For example, adding `num_clamp`, `str_repeat` or `str_width` while preserving existing names and behavior.
 
 > A MINOR release adds new capabilities without breaking existing public APIs.
 
@@ -238,13 +238,13 @@ The module-prefix renaming (see [Naming Policy](#naming-policy)) was technically
 
 ### Debian packaging
 
-The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.6.0-1` was built and validated locally on 2026-12-01 against the tagged tree with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`, and published on the GitHub Release [`v0.6.0`](https://github.com/gonzalofdz/poshli/releases/tag/v0.6.0) as `poshli_0.6.0-1_all.deb` (SHA-256 `11bbd81809d43f9b1d04df7912e9d601bcbe133fe4b8445b11bb26827de307d6`). The earlier published GitHub Release `v0.5.0` carries the `0.5.0-1` binary. The package version separates the upstream version from the Debian revision:
+The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.7.0-1` is prepared from the validated working tree; the previously published `0.6.0-1` package remains available on its GitHub Release. The package version separates the upstream version from the Debian revision:
 
 ```text
-0.6.0-1
+0.7.0-1
 ```
 
-- `0.6.0` — upstream Poshli version (`POSHLI_VERSION`).
+- `0.7.0` — upstream Poshli version (`POSHLI_VERSION`).
 - `-1` — first Debian packaging revision of this upstream version; it declares `awk` in `Build-Depends` and a real `awk` provider in `Depends`.
 
 The packaging files specify `/usr/share/poshli/poshli.sh` as the install location. The package has **not** been uploaded to the Debian archive; it is distributed as a local/GitHub artifact.
@@ -326,7 +326,7 @@ Developers: [DEVELOPER.md](.github/DEVELOPER.md) documents the full criteria for
 
 | Variable | Description |
 | :--- | :--- |
-| `POSHLI_VERSION` | Constant string exposed by the loaded library containing the current POSHLI release version (e.g. `'0.6.0'`). |
+| `POSHLI_VERSION` | Constant string exposed by the loaded library containing the current POSHLI release version (e.g. `'0.7.0'`). |
 
 ---
 
@@ -573,7 +573,7 @@ make api-inventory
 make check-bashisms
 ```
 
-> **Current validation (2026-12-03, 0.6.0 working tree):** the suite contains **831 tests** (226 `num`, 74 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). The full suite passed with no failures in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle (**18 executions, 831/831, no skips**), plus BusyBox 1.36.1 `sh` with its own `awk` over sources and bundle (**2 executions, 823/823, one documented `[SKIP]` per execution**: the forced UID branches of `system_is_root`, because this BusyBox build resolves `id` as an applet and ignores the PATH shim; the eight skipped assertions are not counted). Without a UTF-8 locale (`LC_ALL=C LANG=C`), sources passed **831/831**. A simulated-`root` run (an `id -u` shim, not a real root session) produced **825/825 with 4 documented skips** (the two `fs` permission checks plus the two `system_tmpdir` permission checks; the skipped assertions are not counted). The harness self-check with `POSHLI_TEST_PRINTF_WERR=0` records **21 skips** and **810/831**; with `=1` it runs **831/831**. `make api-inventory` reports 36 public functions and 7 modules; `make check-bashisms`, `tools/ci/shellcheck.sh` and `make check-bundle` pass. `ksh93`, `mksh` and BWK `original-awk` were not installed locally; CI covers `ksh93`/`mksh`. These are local measurements, not a certification of every platform. Phase 6 CI on `afab95f`: `tests` run **46615708107** green (11/11 jobs) and `portability` run **46615708000** green (5/5 jobs). Final Phase 7 CI on `c160645`: `tests` run **46621607742** green (11/11 jobs) and `portability` run **46621607674** green (5/5 jobs).
+> **Current validation (2026-12-07, 0.7.0 working tree):** the suite contains **831 tests** (226 `num`, 74 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). The full suite passed with no failures in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle (**18 executions, 831/831, no skips**), plus BusyBox 1.36.1 `sh` with its own `awk` over sources and bundle (**2 executions, 823/823, one documented `[SKIP]` per execution**: the forced UID branches of `system_is_root`, because this BusyBox build resolves `id` as an applet and ignores the PATH shim; the eight skipped assertions are not counted). Without a UTF-8 locale (`LC_ALL=C LANG=C`), sources passed **831/831**. A simulated-`root` run (an `id -u` shim, not a real root session) produced **825/825 with 4 documented skips** (the two `fs` permission checks plus the two `system_tmpdir` permission checks; the skipped assertions are not counted). The harness self-check with `POSHLI_TEST_PRINTF_WERR=0` records **21 skips** and **810/831**; with `=1` it runs **831/831**. `make api-inventory` reports 36 public functions and 7 modules; `make check-bashisms`, `tools/ci/shellcheck.sh` and `make check-bundle` pass. `ksh93`, `mksh` and BWK `original-awk` were not installed locally; CI covers `ksh93`/`mksh`. These are local measurements, not a certification of every platform. Phase 6 CI on `afab95f`: `tests` run **46615708107** green (11/11 jobs) and `portability` run **46615708000** green (5/5 jobs). Final Phase 7 CI on `c160645`: `tests` run **46621607742** green (11/11 jobs) and `portability` run **46621607674** green (5/5 jobs).
 >
 > **`awk` implementation coverage (designed vs. verified)**: the library's `awk` code uses only POSIX `awk` features and never the locale, so its results are designed not to vary between conforming `awk` implementations. The matrix was re-executed **manually on 2026-11-21** in Ubuntu 24.04 with `dash` 0.5.12-6ubuntu5, `bash` 5.2.21-2ubuntu4 (`--posix`), GNU awk 5.2.1-2ubuntu0.1, `mawk` 1.3.4.20240123-1build1 and BusyBox 1.36.1-6ubuntu3.1. Every run executed the full suite (611 tests) with **611/611 passing and no skips**:
 >
