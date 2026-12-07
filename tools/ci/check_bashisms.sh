@@ -46,7 +46,7 @@ mkdir "$tmpdir" || exit 1
 # checkbashisms writes its findings to standard error, so both streams are
 # captured together; the exit status, not the stream, distinguishes a finding
 # from a tool failure.
-checkbashisms -f -p src/*.sh poshli.sh poshli-term.sh tests/*.sh tests/shims/awk tests/shims/od tests/shims/wc tests/shims/id \
+checkbashisms -f -p src/*.sh poshli.sh tests/*.sh tests/shims/awk tests/shims/od tests/shims/wc tests/shims/id \
 	> "$tmpdir/raw" 2>&1
 status=$?
 

@@ -9,7 +9,6 @@ on:
       - 'tests/**'
       - 'tools/ci/**'
       - 'poshli.sh'
-      - 'poshli-term.sh'
       - 'Makefile'
       - '.github/workflows/portability.yml'
   schedule:
@@ -64,7 +63,7 @@ jobs:
           }
 
       - name: Verify bundle is synchronized with src/
-        run: /usr/bin/make check-bundle && /usr/bin/make check-bundle-term
+        run: /usr/bin/make check-bundle
 
       - name: Sources with /bin/sh and BWK awk
         run: sh tools/ci/portability_run.sh "sources, /bin/sh, BWK awk" /usr/bin/make test POSHLI_TEST_SHELL=/bin/sh
@@ -118,7 +117,7 @@ jobs:
               echo 'expected GNU make' >&2
               exit 1
             }
-            gmake check-bundle && gmake check-bundle-term
+            gmake check-bundle
             sh tools/ci/portability_run.sh "sources, /bin/sh, one true awk" \
               gmake test POSHLI_TEST_SHELL=/bin/sh
             sh tools/ci/portability_run.sh "bundle, /bin/sh, one true awk" \
@@ -176,7 +175,7 @@ jobs:
               exit 1
             }
 
-            gmake check-bundle && gmake check-bundle-term
+            gmake check-bundle
             sh tools/ci/portability_run.sh "sources, /bin/sh, BWK awk" \
               gmake test POSHLI_TEST_SHELL=/bin/sh
             sh tools/ci/portability_run.sh "bundle, /bin/sh, BWK awk" \
@@ -233,7 +232,7 @@ jobs:
               exit 1
             }
 
-            gmake check-bundle && gmake check-bundle-term
+            gmake check-bundle
             sh tools/ci/portability_run.sh "sources, /bin/sh, BWK awk" \
               gmake test POSHLI_TEST_SHELL=/bin/sh
             sh tools/ci/portability_run.sh "bundle, /bin/sh, BWK awk" \

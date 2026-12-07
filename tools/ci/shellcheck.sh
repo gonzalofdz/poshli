@@ -49,7 +49,7 @@ baseline=tools/ci/shellcheck-baseline.txt
 
 # The positional parameters carry the file list, so no word-splitting
 # suppression is needed.
-set -- poshli.sh poshli-term.sh src/*.sh tests/*.sh tests/shims/awk tests/shims/od tests/shims/wc tests/shims/id tools/ci/portability_run.sh tools/ci/api_inventory.sh tools/ci/check_bashisms.sh
+set -- poshli.sh src/*.sh tests/*.sh tests/shims/awk tests/shims/od tests/shims/wc tests/shims/id tools/ci/portability_run.sh tools/ci/api_inventory.sh tools/ci/check_bashisms.sh
 
 shellcheck -s sh --format=gcc "$@" > "$raw" 2> "$tmpdir/err"
 status=$?
