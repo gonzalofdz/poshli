@@ -248,12 +248,33 @@ exit 0
 EOF
 
 _term_script_kind=
+_term_script_marker() {
+	case ${1-} in
+	*marker*) return 0 ;;
+	*) return 1 ;;
+	esac
+}
 if command -v script >/dev/null 2>&1; then
-	if script -qec 'exit 0' /dev/null >/dev/null 2>&1; then
+	_term_script_out=$(script -qec 'printf marker' /dev/null 2>/dev/null)
+	if _term_script_marker "$_term_script_out"; then
 		_term_script_kind=util
-	elif script -q /dev/null sh -c 'exit 0' >/dev/null 2>&1; then
-		_term_script_kind=bsd
+	else
+		_term_script_out=$(script -q /dev/null sh -c 'printf marker' 2>/dev/null)
+		if _term_script_marker "$_term_script_out"; then
+			_term_script_kind=bsd
+		else
+			_term_script_out=$(script -q -c 'printf marker' /dev/null 2>/dev/null)
+			if _term_script_marker "$_term_script_out"; then
+				_term_script_kind=netbsd
+			else
+				_term_script_out=$(script -c 'printf marker' /dev/null 2>/dev/null)
+				if _term_script_marker "$_term_script_out"; then
+					_term_script_kind=openbsd
+				fi
+			fi
+		fi
 	fi
+	unset _term_script_out
 fi
 
 _term_pty_run() {
@@ -272,13 +293,21 @@ _term_pty_run() {
 		_term_pty_out=$(script -q /dev/null "$@" "$_term_tmp/pty_probe.sh" 2>/dev/null)
 		_term_pty_status=$?
 		;;
+	openbsd)
+		_term_pty_out=$(script -c "$TERM_TEST_SHELL $_term_tmp/pty_probe.sh" /dev/null 2>/dev/null)
+		_term_pty_status=$?
+		;;
+	netbsd)
+		_term_pty_out=$(script -q -c "$TERM_TEST_SHELL $_term_tmp/pty_probe.sh" /dev/null 2>/dev/null)
+		_term_pty_status=$?
+		;;
 	*)
 		_term_pty_out=
 		_term_pty_status=99
 		;;
 	esac
 	if [ -n "$_term_pty_out" ]; then
-		_term_pty_out=$(printf '%s' "$_term_pty_out" | tr -d '\r')
+		_term_pty_out=$(printf '%s' "$_term_pty_out" | tr -d '\000-\011\013-\037\177')
 	fi
 	_term_pty_status=$(printf '%s\n' "$_term_pty_out" | sed -n 's/^status=//p' | tail -1)
 	_term_pty_stty=$(printf '%s\n' "$_term_pty_out" | sed -n 's/^stty_changed=//p' | tail -1)

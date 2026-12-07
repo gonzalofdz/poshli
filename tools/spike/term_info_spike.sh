@@ -378,20 +378,6 @@ _spike_term_selftest() {
 	unset _spike_term_ctrl
 	unset _spike_term_out _spike_term_st
 
-	# A write failure must return 1, not be hidden by unset. The status is
-	# carried through fd 3 because stdout is deliberately closed.
-	_spike_term_write_status=$(
-		(
-			TERM=xterm
-			export TERM
-			exec 3>&1
-			_spike_term_type >&-
-			printf '%s' "$?" >&3
-		) 3>&1 2>/dev/null
-	)
-	_spike_term_assert_eq 'type: write failure returns 1' "1" "$_spike_term_write_status"
-	unset _spike_term_write_status
-
 	# term_ttyname: without a terminal it is a negative result with no output.
 	if [ ! -t 0 ]; then
 		_spike_term_out=$(_spike_term_ttyname 2>/dev/null)

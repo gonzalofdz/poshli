@@ -40,18 +40,18 @@ Las funciones del spike usan solo shell POSIX y `tty`. El runner usa `script` ú
 
 Ejecutada con `dash`, `bash --posix` y BusyBox `sh`:
 
-- Sin TTY: **42 pruebas, 0 fallos** por shell.
-- Bajo pseudo-terminal: **41 pruebas, 0 fallos** por shell.
+- Sin TTY: **41 pruebas, 0 fallos** por shell.
+- Bajo pseudo-terminal: **40 pruebas, 0 fallos** por shell.
 
 La diferencia de una prueba corresponde a la rama de `term_ttyname`: sin TTY se comprueban estado, ausencia de stdout y control negativo; con TTY se comprueban estado y nombre no vacío.
 
-También se ejecutaron las autocomprobaciones con `LC_ALL=C LANG=C` y con `LC_ALL=C.UTF-8 LANG=C.UTF-8`: **42/42 sin fallos** en `dash`, `bash --posix` y BusyBox `sh` en ambos locales. La matriz completa se repitió con `LC_ALL=C LANG=C`: **96 casos, 0 `[SKIP]`**, con los mismos resultados.
+También se ejecutaron las autocomprobaciones con `LC_ALL=C LANG=C` y con `LC_ALL=C.UTF-8 LANG=C.UTF-8`: **41/41 sin fallos** en `dash`, `bash --posix` y BusyBox `sh` en ambos locales. La matriz completa se repitió con `LC_ALL=C LANG=C`: **96 casos, 0 `[SKIP]`**, con los mismos resultados.
 
-Se cubren: descriptores inválidos, descriptor cerrado, valor por defecto, ausencia de stdout en predicados, `set -u`, `TERM` ausente/vacío/`dumb`/`xterm-256color`/con espacios/con `%` y `\`/con LF/CR/ESC/BEL/TAB/DEL/valor largo, fallo de escritura y `tty` sin terminal.
+Se cubren: descriptores inválidos, descriptor cerrado, valor por defecto, ausencia de stdout en predicados, `set -u`, `TERM` ausente/vacío/`dumb`/`xterm-256color`/con espacios/con `%` y `\`/con LF/CR/ESC/BEL/TAB/DEL/valor largo y `tty` sin terminal. El fallo de escritura se mantiene como observación del dump y se verifica en `tests/test_term.sh` con el detector del harness.
 
 ## 5. Matriz de contextos
 
-La matriz completa contiene **96 casos** (4 shells × 24 casos) y **0 `[SKIP]`**: `script` estaba disponible. En modo `--verify`, la autocomprobación más las aserciones de la matriz producen **440 pruebas, 0 fallos** en Linux. Los contextos:
+La matriz completa contiene **96 casos** (4 shells × 24 casos) y **0 `[SKIP]`**: `script` estaba disponible. En modo `--verify`, la autocomprobación más las aserciones de la matriz producen **432 pruebas, 0 fallos** en Linux. Los contextos:
 
 | Contexto | stdin | stdout | stderr | Resultado de `term_is_tty` |
 | :--- | :--- | :--- | :--- | :--- |
@@ -112,7 +112,7 @@ Se probaron dos mecanismos:
 
 Con el shim de función, los modos `notty`, `fail`, `missing`, `empty`, `newline`, `multi`, `cr` y `esc` devolvieron `1` con stdout vacío; `ok` devolvió `/dev/fake`. El shim externo se conserva para los shells que respetan `PATH`.
 
-También se probaron fallos de escritura: `term_type` con stdout cerrado devolvió `1` en la autocomprobación, y `term_ttyname` con stdout cerrado devolvió `1` en los cuatro shells bajo pty.
+El fallo de escritura se cubre en `tests/test_term.sh` con el detector del harness: `term_type` y `term_ttyname` devuelven `1` cuando el shell informa del error. El spike conserva el caso en el dump como observación, pero no lo usa como aserción portable porque algunos `printf` no informan del fallo.
 
 ## 8. Observaciones sobre COLUMNS, LINES y /dev/tty
 
@@ -161,7 +161,7 @@ En macOS, FreeBSD, OpenBSD, NetBSD o Cygwin:
 sh tools/spike/run_term_spike.sh --verify > /tmp/term-info-$(uname -s).txt 2>&1
 ```
 
-En macOS y BSD, `script` usa la sintaxis `script -q /dev/null comando`; el runner la detecta. En Cygwin se recomienda tener instalados `dash`, `busybox` y `util-linux` para cubrir los mismos shells y el pty. Si `script` no está disponible o no funciona, los casos TTY se registran como `[SKIP]` y no se deben interpretar como éxito.
+El runner detecta la sintaxis de `script`: util-linux (`-qec`), BSD/macOS (`-q /dev/null`), NetBSD (`-q -c`) y OpenBSD (`-c`). La detección exige que el comando se ejecute y que su salida se capture; un `script` que acepta las opciones pero no ejecuta el comando se trata como no disponible. Si `script` no está disponible o no funciona, los casos TTY se registran como `[SKIP]` y no se deben interpretar como éxito.
 
 ## 11. Comandos ejecutados
 

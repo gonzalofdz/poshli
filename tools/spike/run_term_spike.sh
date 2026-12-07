@@ -49,16 +49,44 @@ export POSHLI_TERM_SPIKE_LIB="$SPIKE_LIB"
 export POSHLI_TERM_SPIKE_SHIM_DIR="$SHIM_DIR"
 export POSHLI_TERM_SPIKE_LIBRARY_ONLY=1
 
-# Detect the script(1) dialect once. util-linux uses -qec; BSD/macOS uses
-# "script -q file command...". If neither works, TTY cases are reported as
-# a documented [SKIP].
+# Detect the script(1) dialect once. The probe checks that the command
+# actually ran and that its output was captured; accepting only the exit
+# status is not enough, because some implementations accept the flags but
+# do not behave like util-linux. Supported forms:
+#   util-linux: script -qec 'command' /dev/null
+#   BSD/macOS:  script -q /dev/null sh -c 'command'
+#   NetBSD:     script -q -c 'command' /dev/null
+#   OpenBSD:    script -c 'command' /dev/null
+# If none works, TTY cases are a documented [SKIP].
+_script_marker() {
+	case ${1-} in
+	*marker*) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
 _script_kind=
 if command -v script >/dev/null 2>&1; then
-	if script -qec 'exit 0' /dev/null >/dev/null 2>&1; then
+	_script_out=$(script -qec 'printf marker' /dev/null 2>/dev/null)
+	if _script_marker "$_script_out"; then
 		_script_kind=util
-	elif script -q /dev/null sh -c 'exit 0' >/dev/null 2>&1; then
-		_script_kind=bsd
+	else
+		_script_out=$(script -q /dev/null sh -c 'printf marker' 2>/dev/null)
+		if _script_marker "$_script_out"; then
+			_script_kind=bsd
+		else
+			_script_out=$(script -q -c 'printf marker' /dev/null 2>/dev/null)
+			if _script_marker "$_script_out"; then
+				_script_kind=netbsd
+			else
+				_script_out=$(script -c 'printf marker' /dev/null 2>/dev/null)
+				if _script_marker "$_script_out"; then
+					_script_kind=openbsd
+				fi
+			fi
+		fi
 	fi
+	unset _script_out
 fi
 
 _write_probes() {
@@ -176,7 +204,7 @@ _check_key() {
 	_check_key_name=$2
 	_check_key_expected=$3
 	_check_key_desc=$4
-	_check_key_value=$(sed -n "s/^$_check_key_name=//p" "$_check_key_file" 2>/dev/null | sed -n '1p' | tr -d '\r')
+	_check_key_value=$(sed -n "s/^$_check_key_name=//p" "$_check_key_file" 2>/dev/null | sed -n '1p' | tr -d '\000-\011\013-\037\177')
 	_verify_tests=$((_verify_tests + 1))
 	if [ "$_check_key_value" = "$_check_key_expected" ]; then
 		printf '  [PASS] %s\n' "$_check_key_desc"
@@ -193,7 +221,7 @@ _check_nonempty() {
 	_check_nonempty_file=$1
 	_check_nonempty_name=$2
 	_check_nonempty_desc=$3
-	_check_nonempty_value=$(sed -n "s/^$_check_nonempty_name=//p" "$_check_nonempty_file" 2>/dev/null | sed -n '1p' | tr -d '\r')
+	_check_nonempty_value=$(sed -n "s/^$_check_nonempty_name=//p" "$_check_nonempty_file" 2>/dev/null | sed -n '1p' | tr -d '\000-\011\013-\037\177')
 	_verify_tests=$((_verify_tests + 1))
 	if [ -n "$_check_nonempty_value" ]; then
 		printf '  [PASS] %s\n' "$_check_nonempty_desc"
@@ -240,13 +268,21 @@ _verify_self_tests() {
 
 _verify_context_c1() {
 	_file=$1
-	_type_status=$2
 	_check_key "$_file" is_tty_0 1 "C1: fd 0 is not a tty"
 	_check_key "$_file" is_tty_1 1 "C1: fd 1 is not a tty"
 	_check_key "$_file" is_tty_2 1 "C1: fd 2 is not a tty"
 	_check_key "$_file" ttyname_status 1 "C1: ttyname returns 1"
-	_check_key "$_file" term_type_status "$_type_status" "C1: term_type status"
-	unset _file _type_status
+	# Some shells set TERM to a default (for example dumb) even when the
+	# caller's environment has no TERM. Verify the returned status against
+	# the value actually observed in the target shell instead of assuming
+	# the parent environment's TERM.
+	_term_value=$(sed -n 's/^TERM=<\(.*\)>$/\1/p' "$_file" 2>/dev/null | sed -n '1p')
+	if [ -n "$_term_value" ]; then
+		_check_key "$_file" term_type_status 0 "C1: term_type status matches TERM"
+	else
+		_check_key "$_file" term_type_status 1 "C1: term_type status matches TERM"
+	fi
+	unset _file _term_value
 }
 
 _verify_context_c2() {
@@ -307,12 +343,6 @@ _verify_shim() {
 	unset _file _mode
 }
 
-_verify_write_failure() {
-	_file=$1
-	_check_key "$_file" ttyname_write_status 1 "write failure: ttyname returns 1"
-	unset _file
-}
-
 _run_plain() {
 	_label=$1
 	_spec=$2
@@ -339,6 +369,14 @@ _run_pty() {
 		;;
 	bsd)
 		script -q /dev/null sh -c "$_cmd" </dev/null >"$_out" 2>"$_err"
+		_status=$?
+		;;
+	openbsd)
+		script -c "$_cmd" /dev/null </dev/null >"$_out" 2>"$_err"
+		_status=$?
+		;;
+	netbsd)
+		script -q -c "$_cmd" /dev/null </dev/null >"$_out" 2>"$_err"
 		_status=$?
 		;;
 	*)
@@ -393,35 +431,31 @@ while IFS= read -r _shell_spec; do
 
 	_run_plain "$_shell_spec / C1 plain dump" "$_shell_spec" "$WORK_DIR/probe_dump.sh"
 	if [ "$_verify" -eq 1 ]; then
-		if [ -n "${TERM-}" ]; then
-			_verify_context_c1 "$WORK_DIR/stdout" 0
-		else
-			_verify_context_c1 "$WORK_DIR/stdout" 1
-		fi
+		_verify_context_c1 "$WORK_DIR/stdout"
 	fi
 	_run_plain "$_shell_spec / C1 TERM/COLUMNS/LINES unset" "$_shell_spec" "$WORK_DIR/probe_dump_unset.sh"
 	if [ "$_verify" -eq 1 ]; then
-		_verify_context_c1 "$WORK_DIR/stdout" 1
+		_verify_context_c1 "$WORK_DIR/stdout"
 	fi
 	_run_plain "$_shell_spec / C1 TERM=xterm COLUMNS=80 LINES=24" "$_shell_spec" "$WORK_DIR/probe_env_xterm.sh"
 	if [ "$_verify" -eq 1 ]; then
-		_verify_context_c1 "$WORK_DIR/stdout" 0
+		_verify_context_c1 "$WORK_DIR/stdout"
 	fi
 	_run_plain "$_shell_spec / C1 TERM=dumb COLUMNS=080 LINES=0" "$_shell_spec" "$WORK_DIR/probe_env_invalid.sh"
 	if [ "$_verify" -eq 1 ]; then
-		_verify_context_c1 "$WORK_DIR/stdout" 0
+		_verify_context_c1 "$WORK_DIR/stdout"
 	fi
 	_run_plain "$_shell_spec / C1 TERM/COLUMNS/LINES with spaces" "$_shell_spec" "$WORK_DIR/probe_env_spaces.sh"
 	if [ "$_verify" -eq 1 ]; then
-		_verify_context_c1 "$WORK_DIR/stdout" 0
+		_verify_context_c1 "$WORK_DIR/stdout"
 	fi
 	_run_plain "$_shell_spec / C1 10-digit LINES" "$_shell_spec" "$WORK_DIR/probe_env_long.sh"
 	if [ "$_verify" -eq 1 ]; then
-		_verify_context_c1 "$WORK_DIR/stdout" 0
+		_verify_context_c1 "$WORK_DIR/stdout"
 	fi
 	_run_plain "$_shell_spec / C1 set -u" "$_shell_spec" "$WORK_DIR/probe_dump_setu.sh"
 	if [ "$_verify" -eq 1 ]; then
-		_verify_context_c1 "$WORK_DIR/stdout" 0
+		_verify_context_c1 "$WORK_DIR/stdout"
 	fi
 
 	_run_pty "$_shell_spec / C2 stdout+stderr pty" \
@@ -454,9 +488,6 @@ while IFS= read -r _shell_spec; do
 	fi
 	_run_pty "$_shell_spec / C2 ttyname write failure" \
 		"$_shell_spec $WORK_DIR/probe_writefail_ttyname.sh"
-	if [ "$_verify" -eq 1 ] && [ "$_pty_skipped" -eq 0 ]; then
-		_verify_write_failure "$WORK_DIR/stdout"
-	fi
 
 	# Function shim: deterministic on every shell, including BusyBox builds
 	# that resolve tty as an applet and ignore PATH.
