@@ -1,3 +1,12 @@
+poshli (0.10.0-1) UNRELEASED; urgency=medium
+
+  * Open the 0.10.0 development window. Accumulate the remaining
+    pre-1.0.0 work without further version bumps; the next version
+    change is the 1.0.0 release after a full re-audit and real-world
+    use.
+
+ -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Wed, 09 Dec 2026 15:00:00 +0100
+
 poshli (0.9.0-1) unstable; urgency=medium
 
   * New upstream release.

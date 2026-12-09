@@ -185,7 +185,7 @@ POSHLI follows Semantic Versioning using the format:
 MAJOR.MINOR.PATCH
 ```
 
-The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-core)) and is currently `0.9.0`.
+The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-core)) and is currently `0.10.0`.
 
 ### Stabilization baseline and the 0.8.0/0.9.0 phases
 
@@ -196,7 +196,7 @@ The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#libr
 - no incompatible changes to names, arguments, output or return codes;
 - only bug fixes, security fixes, portability fixes, documentation and tests.
 
-The maintainer approved the `MINOR` phases `0.8.0` (numeric and mode-bit utilities) and `0.9.0` (ownership and general mode access). `0.9.0` is the current version; any further new capability still requires explicit maintainer approval and a separate `MINOR` release. The next major milestone remains a `1.0.0` readiness review after real-world use.
+The maintainer approved the `MINOR` phases `0.8.0` (numeric and mode-bit utilities) and `0.9.0` (ownership and general mode access). After `0.9.0`, a single development window was opened at `0.10.0` to accumulate the remaining pre-1.0.0 work. While that window is open, `POSHLI_VERSION` stays at `0.10.0` and phases do not produce releases; the next version change is the `1.0.0` release, after a full re-audit and real-world use. A new functional block still requires explicit maintainer approval.
 
 ### Pre-1.0.0 development
 
@@ -257,6 +257,8 @@ The repository includes a `debian/` directory with packaging files for the `posh
 
 - `0.9.0` — upstream Poshli version (`POSHLI_VERSION`).
 - `-1` — first Debian packaging revision of this upstream version; it declares `awk` in `Build-Depends` and a real `awk` provider in `Depends`.
+
+During the `0.10.0` development window, the top `debian/changelog` entry is `0.10.0-1 (UNRELEASED)`; it will be finalized with the `1.0.0` release. The `0.9.0-1` package described above remains the most recent published revision.
 
 The packaging files specify `/usr/share/poshli/poshli.sh` as the install location. The package has **not** been uploaded to the Debian archive; it is distributed as a local/GitHub artifact.
 
@@ -344,7 +346,7 @@ Developers: [DEVELOPER.md](.github/DEVELOPER.md) documents the full criteria for
 
 | Variable | Description |
 | :--- | :--- |
-| `POSHLI_VERSION` | Constant string exposed by the loaded library containing the current POSHLI release version (e.g. `'0.9.0'`). |
+| `POSHLI_VERSION` | Constant string exposed by the loaded library containing the current POSHLI release version (e.g. `'0.10.0'`). |
 
 ---
 
@@ -606,7 +608,7 @@ make api-inventory
 make check-bashisms
 ```
 
-> **Current validation (2026-12-09, 0.9.0 development):** the suite contains **1085 tests** (392 `num`, 162 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). The local matrix is **20 executions**: `dash`, `/bin/sh` and `bash --posix`, each with GNU awk, `mawk` and BusyBox `awk`, over sources and bundle (**18 executions, 1085/1085, no skips**), plus BusyBox 1.36.1 `sh` with its own `awk` over sources and bundle (**2 executions, 1068/1068, five documented `[SKIP]` per execution**: the `system_is_root` UID branches, the `fs_is_world_writable` `ls` branch, and the `fs_is_owned_by_current_user` `id`/`ls` and `fs_mode_allows` `ls` branches; 17 skipped assertions are not counted, because this BusyBox build resolves `id` and `ls` as applets and ignores the PATH shims). `make api-inventory` reports 43 public functions and 7 modules; `make check-bashisms`, `tools/ci/shellcheck.sh` and `make check-bundle` pass. CI on `c82beec`: `tests` run **48236758568** green (11/11 jobs) and `portability` run **48236758761** green (5/5 jobs). macOS 15 Intel and macOS 26 arm64 passed **1083/1083** with one `[SKIP]` (`fs_mode_allows` setgid x, because `chmod` cannot set setgid on the runner filesystem); FreeBSD 15.1, OpenBSD 8.0 and NetBSD 11.1 `/bin/sh` passed **1075/1075** with six `[SKIP]` each (five root skips plus the setgid case), and OpenBSD `bash --posix` passed **1051/1051** with 30 `[SKIP]` (29 write-failure probe skips plus the setgid case). Release `0.9.0` is published on tag `v0.9.0` (annotated object `c6034323adbdb04e8d1b45e387a951b326738aa6`) pointing to `d3c0d44`; the downloaded `poshli_0.9.0-1_all.deb` matches its SHA-256 and its packaged bundle is byte-identical to `poshli.sh`, and the source `.dsc` and tarballs are attached with verified checksums.
+> **Published validation (2026-12-09, 0.9.0):** the `0.10.0` window opens with the same suite and behavior, so this remains the baseline until the `time.sh` phase changes the suite. The suite contains **1085 tests** (392 `num`, 162 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). The local matrix is **20 executions**: `dash`, `/bin/sh` and `bash --posix`, each with GNU awk, `mawk` and BusyBox `awk`, over sources and bundle (**18 executions, 1085/1085, no skips**), plus BusyBox 1.36.1 `sh` with its own `awk` over sources and bundle (**2 executions, 1068/1068, five documented `[SKIP]` per execution**: the `system_is_root` UID branches, the `fs_is_world_writable` `ls` branch, and the `fs_is_owned_by_current_user` `id`/`ls` and `fs_mode_allows` `ls` branches; 17 skipped assertions are not counted, because this BusyBox build resolves `id` and `ls` as applets and ignores the PATH shims). `make api-inventory` reports 43 public functions and 7 modules; `make check-bashisms`, `tools/ci/shellcheck.sh` and `make check-bundle` pass. CI on `c82beec`: `tests` run **48236758568** green (11/11 jobs) and `portability` run **48236758761** green (5/5 jobs). macOS 15 Intel and macOS 26 arm64 passed **1083/1083** with one `[SKIP]` (`fs_mode_allows` setgid x, because `chmod` cannot set setgid on the runner filesystem); FreeBSD 15.1, OpenBSD 8.0 and NetBSD 11.1 `/bin/sh` passed **1075/1075** with six `[SKIP]` each (five root skips plus the setgid case), and OpenBSD `bash --posix` passed **1051/1051** with 30 `[SKIP]` (29 write-failure probe skips plus the setgid case). Release `0.9.0` is published on tag `v0.9.0` (annotated object `c6034323adbdb04e8d1b45e387a951b326738aa6`) pointing to `d3c0d44`; the downloaded `poshli_0.9.0-1_all.deb` matches its SHA-256 and its packaged bundle is byte-identical to `poshli.sh`, and the source `.dsc` and tarballs are attached with verified checksums.
 >
 > **Historical validation (2026-12-09, 0.8.0 development):** the suite contained **1022 tests** (392 `num`, 99 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). The full suite passed with no failures in **20 executions** on Ubuntu 24.04.5: `dash` 0.5.12, `/bin/sh` (dash) and `bash` 5.2.21 `--posix`, each with GNU awk 5.2.1, `mawk` 1.3.4 and BusyBox `awk`, over sources and bundle (**18 executions, 1022/1022, no skips**), plus BusyBox 1.36.1 `sh` with its own `awk` over sources and bundle (**2 executions, 1012/1012, two documented `[SKIP]` per execution**: the forced UID branches of `system_is_root` and the `ls`-failure branches of `fs_is_world_writable`, because this BusyBox build resolves `id` and `ls` as applets and ignores the PATH shims; the ten skipped assertions are not counted). `make api-inventory` reports 41 public functions and 7 modules; `make check-bashisms`, `tools/ci/shellcheck.sh` and `make check-bundle` pass. CI on `b81589d`: `tests` run **48223045697** green (11/11 jobs) and `portability` run **48223045844** green (5/5 jobs). macOS 15 Intel and macOS 26 arm64 passed **1022/1022** with no skips; FreeBSD 15.1, OpenBSD 8.0 and NetBSD 11.1 passed **1014/1014** as root with 5 documented skips (and OpenBSD `bash --posix` **990/990** with the 29 documented write-failure skip assertions). `ksh93`, `mksh` and BWK `original-awk` were not installed locally at this suite size; the CI `ksh-mksh` jobs cover them. These are local measurements plus CI evidence, not a certification of every platform. Release `0.8.0` is published on tag `v0.8.0` (annotated object `b27716c1f5a5b2ba7b5078d4a49453487fa31daa`) pointing to `1dc984f`; the downloaded `poshli_0.8.0-1_all.deb` matches its SHA-256 and its packaged bundle is byte-identical to `poshli.sh`. The source `.dsc` and its two tarballs are attached and their checksums verify; `SHA256SUMS` covers all four release files.
 >
