@@ -59,6 +59,7 @@ run_suite "$TEST_DIR/test_fs.sh" || STATUS=1
 run_suite "$TEST_DIR/test_system.sh" || STATUS=1
 run_suite "$TEST_DIR/test_str.sh" || STATUS=1
 run_suite "$TEST_DIR/test_encoding.sh" || STATUS=1
+run_suite "$TEST_DIR/test_time.sh" || STATUS=1
 run_suite "$TEST_DIR/test_guards.sh" || STATUS=1
 
 printf '\n========================================\n'

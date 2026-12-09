@@ -67,6 +67,12 @@ run_guard_test '
 '
 assert_true $? "Scenario 1: encoding.sh defines encoding_base64_encode and does not load str"
 
+run_guard_test '
+	. ./src/time.sh
+	command -v time_civil_to_day >/dev/null 2>&1 && [ "$_POSHLI_TIME_LOADED" = "1" ] && ! command -v str_trim >/dev/null 2>&1
+'
+assert_true $? "Scenario 1: time.sh defines time_civil_to_day and does not load str"
+
 # ==============================================================================
 # Scenario 2: Load bundle poshli.sh
 # ==============================================================================
@@ -78,7 +84,9 @@ run_guard_test '
 	command -v fs_is_file >/dev/null 2>&1 &&
 	command -v system_is_root >/dev/null 2>&1 &&
 	command -v str_trim >/dev/null 2>&1 &&
-	command -v encoding_base64_encode >/dev/null 2>&1
+	command -v encoding_base64_encode >/dev/null 2>&1 &&
+	command -v time_civil_to_day >/dev/null 2>&1 &&
+	command -v time_format_duration >/dev/null 2>&1
 '
 assert_true $? "Scenario 2: poshli.sh loads all modules and defines all functions"
 
@@ -131,6 +139,16 @@ run_guard_test '
 	command -v str_trim >/dev/null 2>&1
 '
 assert_true $? "Scenario 3: str.sh then poshli.sh loads all functions"
+
+run_guard_test '
+	. ./src/time.sh
+	. ./poshli.sh
+	command -v num_is_integer >/dev/null 2>&1 &&
+	command -v fs_is_file >/dev/null 2>&1 &&
+	command -v time_civil_to_day >/dev/null 2>&1 &&
+	command -v str_trim >/dev/null 2>&1
+'
+assert_true $? "Scenario 3: time.sh then poshli.sh loads all functions"
 
 run_guard_test '
 	. ./src/core.sh
@@ -213,6 +231,13 @@ run_guard_test '
 assert_true $? "Scenario 5: system.sh loaded repeatedly is idempotent"
 
 run_guard_test '
+	. ./src/time.sh
+	. ./src/time.sh
+	command -v time_civil_to_day >/dev/null 2>&1
+'
+assert_true $? "Scenario 5: time.sh loaded repeatedly is idempotent"
+
+run_guard_test '
 	. ./src/case_data.sh
 	. ./src/case_data.sh
 	[ "$_POSHLI_CASE_LOADED" = "1" ] && [ -n "$_POSHLI_CASE_LOWER" ]
@@ -242,12 +267,14 @@ run_guard_test '
 	. ./src/fs.sh
 	. ./src/system.sh
 	. ./src/str.sh
+	. ./src/time.sh
 	. ./poshli.sh
 	[ "$POSHLI_VERSION" = "0.10.0" ] &&
 	command -v num_is_integer >/dev/null 2>&1 &&
 	command -v fs_is_file >/dev/null 2>&1 &&
 	command -v system_is_root >/dev/null 2>&1 &&
-	command -v str_trim >/dev/null 2>&1
+	command -v str_trim >/dev/null 2>&1 &&
+	command -v time_civil_to_day >/dev/null 2>&1
 '
 assert_true $? "Scenario 5: complex arbitrary loading sequence succeeds"
 

@@ -4,6 +4,10 @@ poshli (0.10.0-1) UNRELEASED; urgency=medium
     pre-1.0.0 work without further version bumps; the next version
     change is the 1.0.0 release after a full re-audit and real-world
     use.
+  * Add the time module: time_civil_to_day, time_day_to_civil,
+    time_weekday, time_parse_hhmm and time_format_duration.
+    Deterministic proleptic Gregorian calendar arithmetic with no new
+    runtime tools.
 
  -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Wed, 09 Dec 2026 15:00:00 +0100
 
