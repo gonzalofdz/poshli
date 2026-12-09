@@ -280,4 +280,160 @@ fs_is_world_writable() {
 		_poshli_fs_is_world_writable_mode
 	return 1
 }
+
+fs_is_owned_by_current_user() {
+#	Returns 0 if "$1" is a regular file or a directory (symlinks are
+#	followed) whose owner is the current effective user. Returns 1
+#	silently if it is owned by another user, and 1 with a diagnostic if
+#	the owner or the effective UID cannot be read. Returns 2 without an
+#	argument.
+#
+#	The owner is read from the numeric owner field of ls -nldL, and the
+#	effective UID from id -u. Both are POSIX utilities; test -O is not
+#	used because it is not available in the target shells.
+#
+#	This is an operational function, like fs_is_plain_text and
+#	fs_is_world_writable: a failure to read the owner must not look like
+#	a silent "not owned". Only ownership is checked: ACLs, mount options
+#	and the TOCTOU window are out of scope. The path must be a regular
+#	file or a directory; other types return 1 silently.
+#
+#	Example of use:
+#	fs_is_owned_by_current_user "$state_file" || reject_untrusted_state
+#
+	[ $# -ge 1 ] || return 2
+	[ -f "$1" ] || [ -d "$1" ] || return 1
+
+	case $1 in -*) set -- "./$1" ;; esac
+
+	_poshli_fs_is_owned_by_current_user_uid=$(command id -u 2>/dev/null)
+	_poshli_fs_is_owned_by_current_user_status=$?
+	if [ "$_poshli_fs_is_owned_by_current_user_status" -ne 0 ]; then
+		printf 'poshli: fs_is_owned_by_current_user: could not read user id\n' >&2
+		unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status
+		return 1
+	fi
+	case $_poshli_fs_is_owned_by_current_user_uid in
+		"" | *[!0123456789]*)
+			printf 'poshli: fs_is_owned_by_current_user: could not read user id\n' >&2
+			unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status
+			return 1
+			;;
+	esac
+
+	_poshli_fs_is_owned_by_current_user_line=$(LC_ALL=C command ls -nldL "$1" 2>/dev/null)
+	_poshli_fs_is_owned_by_current_user_status=$?
+	if [ "$_poshli_fs_is_owned_by_current_user_status" -ne 0 ]; then
+		printf 'poshli: fs_is_owned_by_current_user: could not read file owner\n' >&2
+		unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+			_poshli_fs_is_owned_by_current_user_line
+		return 1
+	fi
+	#	The ls -n line is: mode, links, owner UID, group GID, ...
+	#	awk takes the third field of the first line; the pathname may
+	#	contain blanks or newlines and is never parsed. Using awk avoids
+	#	an unquoted set -- in the bundled source (comments, including
+	#	ShellCheck directives, are stripped from the generated bundle).
+	_poshli_fs_is_owned_by_current_user_owner=$(
+		printf '%s\n' "$_poshli_fs_is_owned_by_current_user_line" |
+			LC_ALL=C awk 'NR == 1 { print $3 }' 2>/dev/null
+	)
+	_poshli_fs_is_owned_by_current_user_status=$?
+	if [ "$_poshli_fs_is_owned_by_current_user_status" -ne 0 ]; then
+		printf 'poshli: fs_is_owned_by_current_user: could not read file owner\n' >&2
+		unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+			_poshli_fs_is_owned_by_current_user_line _poshli_fs_is_owned_by_current_user_owner
+		return 1
+	fi
+	case $_poshli_fs_is_owned_by_current_user_owner in
+		"" | *[!0123456789]*)
+			printf 'poshli: fs_is_owned_by_current_user: could not read file owner\n' >&2
+			unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+				_poshli_fs_is_owned_by_current_user_line _poshli_fs_is_owned_by_current_user_owner
+			return 1
+			;;
+	esac
+	if [ "$_poshli_fs_is_owned_by_current_user_owner" = \
+		"$_poshli_fs_is_owned_by_current_user_uid" ]; then
+		unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+			_poshli_fs_is_owned_by_current_user_line _poshli_fs_is_owned_by_current_user_owner
+		return 0
+	fi
+	unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+		_poshli_fs_is_owned_by_current_user_line _poshli_fs_is_owned_by_current_user_owner
+	return 1
+}
+
+fs_mode_allows() {
+#	Returns 0 if the regular file or directory "$1" (symlinks are
+#	followed) grants permission "$3" to class "$2" in its mode bits.
+#	Classes: user, group, other. Permissions: r, w, x. For x, the
+#	executable/search bit is set by x, s or t; S and T do not count.
+#
+#	Returns 1 silently if the permission is not granted or the path is
+#	missing or not a regular file/directory, 1 with a diagnostic if ls
+#	fails or the output is not a valid mode, and 2 if fewer than three
+#	arguments are passed.
+#
+#	Only mode bits are checked: ACLs, mount options and the TOCTOU
+#	window are out of scope. fs_is_world_writable is the special case
+#	"other w"; this function generalizes it without changing it.
+#
+#	Example of use:
+#	fs_mode_allows "$config" other w && reject_insecure_config
+#
+	[ $# -ge 3 ] || return 2
+	case $2 in
+		user|group|other) ;;
+		*)
+			printf 'poshli: fs_mode_allows: invalid class\n' >&2
+			return 1
+			;;
+	esac
+	case $3 in
+		r|w|x) ;;
+		*)
+			printf 'poshli: fs_mode_allows: invalid permission\n' >&2
+			return 1
+			;;
+	esac
+	[ -f "$1" ] || [ -d "$1" ] || return 1
+
+	case $1 in -*) set -- "./$1" "$2" "$3" ;; esac
+
+	_poshli_fs_mode_allows_line=$(LC_ALL=C command ls -ldL "$1" 2>/dev/null)
+	_poshli_fs_mode_allows_status=$?
+	if [ "$_poshli_fs_mode_allows_status" -ne 0 ]; then
+		printf 'poshli: fs_mode_allows: could not read file mode\n' >&2
+		unset _poshli_fs_mode_allows_line _poshli_fs_mode_allows_status
+		return 1
+	fi
+	_poshli_fs_mode_allows_mode=${_poshli_fs_mode_allows_line%"${_poshli_fs_mode_allows_line#??????????}"}
+	case $_poshli_fs_mode_allows_mode in
+		[-dlbcps][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT])
+			;;
+		*)
+			printf 'poshli: fs_mode_allows: could not read file mode\n' >&2
+			unset _poshli_fs_mode_allows_line _poshli_fs_mode_allows_status \
+				_poshli_fs_mode_allows_mode
+			return 1
+			;;
+	esac
+
+	#	Positions: 1 type, 2-4 user rwx, 5-7 group rwx, 8-10 other rwx.
+	#	One combined case keeps the subject and patterns static, so the
+	#	generated bundle does not need a ShellCheck directive.
+	case $2:$3:$_poshli_fs_mode_allows_mode in
+		user:r:?r*|user:w:??w*|user:x:???[xst]*|\
+		group:r:????r*|group:w:?????w*|group:x:??????[xst]*|\
+		other:r:???????r*|other:w:????????w*|other:x:?????????[xst]*)
+			unset _poshli_fs_mode_allows_line _poshli_fs_mode_allows_status \
+				_poshli_fs_mode_allows_mode
+			return 0
+			;;
+	esac
+	unset _poshli_fs_mode_allows_line _poshli_fs_mode_allows_status \
+		_poshli_fs_mode_allows_mode
+	return 1
+}
 fi

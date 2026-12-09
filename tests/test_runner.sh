@@ -248,8 +248,32 @@ _test_shim_ls() {
 	return 1
 }
 
+# Install a controlled external shim for id. The system.sh suite has its own
+# dedicated shim directory because it needs several ids in one process; this
+# helper is for suites that only need a forced failure or a forced UID.
+_test_shim_id() {
+	POSHLI_TEST_ID_MODE="$1"
+	export POSHLI_TEST_ID_MODE
+	_test_shim_dir="${TMPDIR:-/tmp}/poshli_shim_id_$$"
+	rm -rf "$_test_shim_dir" 2>/dev/null
+	if mkdir -p "$_test_shim_dir" 2>/dev/null &&
+		ln -sf "$TEST_DIR/shims/id" "$_test_shim_dir/id" 2>/dev/null; then
+		PATH="$_test_shim_dir:$PATH"
+		export PATH
+		case "$(command -v id)" in
+		"$_test_shim_dir/id")
+			if ! POSHLI_TEST_ID_MODE=fail command id -u >/dev/null 2>&1; then
+				return 0
+			fi
+			;;
+		esac
+	fi
+	# No function fallback: command id bypasses shell functions.
+	return 1
+}
+
 _test_cleanup_shims() {
-	rm -rf "${TMPDIR:-/tmp}/poshli_shim_awk_$$" "${TMPDIR:-/tmp}/poshli_shim_od_$$" "${TMPDIR:-/tmp}/poshli_shim_wc_$$" "${TMPDIR:-/tmp}/poshli_shim_ls_$$"
+	rm -rf "${TMPDIR:-/tmp}/poshli_shim_awk_$$" "${TMPDIR:-/tmp}/poshli_shim_od_$$" "${TMPDIR:-/tmp}/poshli_shim_wc_$$" "${TMPDIR:-/tmp}/poshli_shim_ls_$$" "${TMPDIR:-/tmp}/poshli_shim_id_$$"
 }
 
 trap '_test_cleanup_shims' 0 INT TERM HUP

@@ -1,3 +1,14 @@
+poshli (0.9.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Add fs_is_owned_by_current_user, an operational check of the numeric
+    owner against the effective uid.
+  * Add fs_mode_allows, an operational mode-bit check for user/group/other
+    and r/w/x; fs_is_world_writable is the other-w case.
+  * No new runtime tools: ls and id are already used by the library.
+
+ -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Wed, 09 Dec 2026 14:00:00 +0100
+
 poshli (0.8.0-1) unstable; urgency=medium
 
   * New upstream release.

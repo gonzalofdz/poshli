@@ -449,6 +449,194 @@ unset _fs_ls_shim_ok
 
 rm -rf "$WW_DIR"
 
+# --- fs_is_owned_by_current_user -----------------------------------------
+PERM_DIR="$TMP_FIXTURE_DIR/ownership-mode"
+mkdir -p "$PERM_DIR" || exit 1
+OWN_FILE="$PERM_DIR/own"
+OWN_LINK="$PERM_DIR/own-link"
+OWN_DANGLING="$PERM_DIR/dangling"
+OWN_LF="$PERM_DIR/line
+break"
+OWN_HYPHEN="$PERM_DIR/-n"
+: > "$OWN_FILE"; chmod 0644 "$OWN_FILE"
+ln -s "$OWN_FILE" "$OWN_LINK"
+ln -s "$PERM_DIR/does-not-exist" "$OWN_DANGLING"
+: > "$OWN_LF"
+: > "$OWN_HYPHEN"
+
+fs_is_owned_by_current_user "$OWN_FILE"; assert_status 0 $? "fs_is_owned_by_current_user: own file"
+fs_is_owned_by_current_user "$OWN_LINK"; assert_status 0 $? "fs_is_owned_by_current_user: symlink to own file"
+fs_is_owned_by_current_user "$OWN_DANGLING"; assert_status 1 $? "fs_is_owned_by_current_user: dangling symlink (status 1)"
+fs_is_owned_by_current_user "$PERM_DIR/missing"; assert_status 1 $? "fs_is_owned_by_current_user: missing path (status 1)"
+fs_is_owned_by_current_user "$OWN_LF"; assert_status 0 $? "fs_is_owned_by_current_user: path with LF"
+( cd "$PERM_DIR" && fs_is_owned_by_current_user -n ); assert_status 0 $? "fs_is_owned_by_current_user: leading-hyphen path"
+fs_is_owned_by_current_user "$OWN_FILE" extra; assert_status 0 $? "fs_is_owned_by_current_user: extra arguments ignored"
+fs_is_owned_by_current_user "" 2>/dev/null; assert_status 1 $? "fs_is_owned_by_current_user: empty path (status 1)"
+fs_is_owned_by_current_user; assert_status 2 $? "fs_is_owned_by_current_user: no argument (status 2)"
+(
+	set -u
+	fs_is_owned_by_current_user "$OWN_FILE"
+)
+assert_status 0 $? "fs_is_owned_by_current_user works under set -u"
+(
+	set -u
+	fs_is_owned_by_current_user
+)
+assert_status 2 $? "fs_is_owned_by_current_user: no argument under set -u (status 2)"
+
+# A root-owned file is not owned by a non-root user.
+if [ "$(id -u 2>/dev/null)" = "0" ]; then
+	printf '  [SKIP] fs_is_owned_by_current_user: root-owned mismatch [test runs as root]\n'
+else
+	fs_is_owned_by_current_user /etc/passwd; assert_status 1 $? "fs_is_owned_by_current_user: /etc/passwd is not owned by a non-root user"
+	(
+		_out=$(fs_is_owned_by_current_user /etc/passwd 2>&1)
+		_st=$?
+		[ "$_st" -eq 1 ] && [ -z "$_out" ]
+	)
+	assert_true $? "fs_is_owned_by_current_user: negative answer is silent"
+fi
+
+_fs_id_shim_ok=0
+if ( _test_shim_id fail ); then
+	_fs_id_shim_ok=1
+fi
+if [ "$_fs_id_shim_ok" -eq 1 ]; then
+	(
+		_test_shim_id root || exit 1
+		fs_is_owned_by_current_user /etc/passwd
+	)
+	assert_status 0 $? "fs_is_owned_by_current_user: forced uid 0 matches /etc/passwd"
+	(
+		_test_shim_id user || exit 1
+		fs_is_owned_by_current_user /etc/passwd
+	)
+	assert_status 1 $? "fs_is_owned_by_current_user: forced uid 1000 does not match /etc/passwd"
+	(
+		_test_shim_id fail || exit 1
+		_out=$(fs_is_owned_by_current_user "$OWN_FILE" 2>/dev/null)
+		_st=$?
+		_err=$(fs_is_owned_by_current_user "$OWN_FILE" 2>&1 >/dev/null)
+		[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ "$_err" = "poshli: fs_is_owned_by_current_user: could not read user id" ]
+	)
+	assert_true $? "fs_is_owned_by_current_user: id failure returns 1 with user-id diagnostic"
+else
+	printf '  [SKIP] fs_is_owned_by_current_user id-failure branch [id shim is not honoured by this shell]\n'
+fi
+unset _fs_id_shim_ok
+
+_fs_ls_shim_ok=0
+if ( _test_shim_ls fail ); then
+	_fs_ls_shim_ok=1
+fi
+if [ "$_fs_ls_shim_ok" -eq 1 ]; then
+	(
+		_test_shim_ls fail || exit 1
+		_out=$(fs_is_owned_by_current_user "$OWN_FILE" 2>/dev/null)
+		_st=$?
+		_err=$(fs_is_owned_by_current_user "$OWN_FILE" 2>&1 >/dev/null)
+		[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ "$_err" = "poshli: fs_is_owned_by_current_user: could not read file owner" ]
+	)
+	assert_true $? "fs_is_owned_by_current_user: ls failure returns 1 with owner diagnostic"
+	(
+		_test_shim_ls garbage || exit 1
+		_out=$(fs_is_owned_by_current_user "$OWN_FILE" 2>/dev/null)
+		_st=$?
+		_err=$(fs_is_owned_by_current_user "$OWN_FILE" 2>&1 >/dev/null)
+		[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ "$_err" = "poshli: fs_is_owned_by_current_user: could not read file owner" ]
+	)
+	assert_true $? "fs_is_owned_by_current_user: unparsable ls output returns 1 with owner diagnostic"
+else
+	printf '  [SKIP] fs_is_owned_by_current_user ls-failure branches [ls shim is not honoured by this shell]\n'
+fi
+
+# --- fs_mode_allows ------------------------------------------------------
+MODE_FILE="$PERM_DIR/mode"
+MODE_DIR="$PERM_DIR/mode-dir"
+MODE_LINK="$PERM_DIR/mode-link"
+: > "$MODE_FILE"
+mkdir -p "$MODE_DIR"
+ln -s "$MODE_FILE" "$MODE_LINK"
+
+for _spec in \
+	"0644 user r 0" "0644 user w 0" "0644 user x 1" \
+	"0644 group r 0" "0644 group w 1" "0644 group x 1" \
+	"0644 other r 0" "0644 other w 1" "0644 other x 1" \
+	"0666 other w 0" "0777 other x 0" "0000 user r 1" \
+	"0002 other w 0" "0002 user w 1" "0020 group w 0" \
+	"0020 other w 1" "0200 user w 0" "0200 group w 1" \
+	"4755 user x 0" "4644 user x 1" "2755 group x 0" "2644 group x 1"; do
+	# shellcheck disable=SC2086  # deliberate field splitting of the test spec
+	set -- $_spec
+	chmod "$1" "$MODE_FILE"
+	fs_mode_allows "$MODE_FILE" "$2" "$3"
+	assert_status "$4" $? "fs_mode_allows: mode $1 $2 $3"
+done
+chmod 1777 "$MODE_DIR"
+fs_mode_allows "$MODE_DIR" other x; assert_status 0 $? "fs_mode_allows: 1777 directory other x"
+fs_mode_allows "$MODE_DIR" other w; assert_status 0 $? "fs_mode_allows: 1777 directory other w"
+chmod 1776 "$MODE_DIR"
+fs_mode_allows "$MODE_DIR" other x; assert_status 1 $? "fs_mode_allows: 1776 directory other x"
+fs_mode_allows "$MODE_DIR" other w; assert_status 0 $? "fs_mode_allows: 1776 directory other w"
+chmod 0666 "$MODE_FILE"
+fs_mode_allows "$MODE_LINK" other w; assert_status 0 $? "fs_mode_allows: follows a symlink"
+fs_mode_allows "$PERM_DIR/missing" other w; assert_status 1 $? "fs_mode_allows: missing path (status 1)"
+fs_mode_allows "" other w; assert_status 1 $? "fs_mode_allows: empty path (status 1)"
+fs_mode_allows "$MODE_FILE" other w extra; assert_status 0 $? "fs_mode_allows: extra arguments ignored"
+fs_mode_allows "$MODE_FILE" other; assert_status 2 $? "fs_mode_allows: missing argument (status 2)"
+fs_mode_allows; assert_status 2 $? "fs_mode_allows: no arguments (status 2)"
+fs_mode_allows "$MODE_FILE" bad w 2>/dev/null; assert_status 1 $? "fs_mode_allows: invalid class (status 1)"
+fs_mode_allows "$MODE_FILE" other z 2>/dev/null; assert_status 1 $? "fs_mode_allows: invalid permission (status 1)"
+_err=$(fs_mode_allows "$MODE_FILE" bad w 2>&1 >/dev/null)
+assert_eq "poshli: fs_mode_allows: invalid class" "$_err" "fs_mode_allows: invalid class diagnostic"
+_err=$(fs_mode_allows "$MODE_FILE" other z 2>&1 >/dev/null)
+assert_eq "poshli: fs_mode_allows: invalid permission" "$_err" "fs_mode_allows: invalid permission diagnostic"
+unset _err
+(
+	set -u
+	fs_mode_allows "$MODE_FILE" other w
+)
+assert_status 0 $? "fs_mode_allows works under set -u"
+(
+	set -u
+	fs_mode_allows
+)
+assert_status 2 $? "fs_mode_allows: no arguments under set -u (status 2)"
+
+# fs_mode_allows "other w" is the same question as fs_is_world_writable.
+for _m in 0644 0666 0002 0000; do
+	chmod "$_m" "$MODE_FILE"
+	fs_mode_allows "$MODE_FILE" other w; _mode_st=$?
+	fs_is_world_writable "$MODE_FILE"; _ww_st=$?
+	[ "$_mode_st" -eq "$_ww_st" ]
+	assert_true $? "fs_mode_allows and fs_is_world_writable agree on mode $_m"
+done
+unset _m _mode_st _ww_st _spec
+
+if [ "$_fs_ls_shim_ok" -eq 1 ]; then
+	(
+		_test_shim_ls fail || exit 1
+		_out=$(fs_mode_allows "$MODE_FILE" other w 2>/dev/null)
+		_st=$?
+		_err=$(fs_mode_allows "$MODE_FILE" other w 2>&1 >/dev/null)
+		[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ "$_err" = "poshli: fs_mode_allows: could not read file mode" ]
+	)
+	assert_true $? "fs_mode_allows: ls failure returns 1 with mode diagnostic"
+	(
+		_test_shim_ls garbage || exit 1
+		_out=$(fs_mode_allows "$MODE_FILE" other w 2>/dev/null)
+		_st=$?
+		_err=$(fs_mode_allows "$MODE_FILE" other w 2>&1 >/dev/null)
+		[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ "$_err" = "poshli: fs_mode_allows: could not read file mode" ]
+	)
+	assert_true $? "fs_mode_allows: unparsable ls output returns 1 with mode diagnostic"
+else
+	printf '  [SKIP] fs_mode_allows ls-failure branches [ls shim is not honoured by this shell]\n'
+fi
+unset _fs_ls_shim_ok
+
+rm -rf "$PERM_DIR"
+
 # Cleanup fixtures
 rm -rf "$TMP_FIXTURE_DIR"
 

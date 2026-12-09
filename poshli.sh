@@ -18,7 +18,7 @@ _POSHLI_LOADED=1
 if [ -z "${_POSHLI_CORE_LOADED+x}" ]; then
 _POSHLI_CORE_LOADED=1
 
-POSHLI_VERSION='0.8.0'
+POSHLI_VERSION='0.9.0'
 fi
 
 if [ -z "${_POSHLI_NUM_LOADED+x}" ]; then
@@ -666,6 +666,118 @@ fs_is_world_writable() {
 
 	unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status \
 		_poshli_fs_is_world_writable_mode
+	return 1
+}
+
+fs_is_owned_by_current_user() {
+	[ $# -ge 1 ] || return 2
+	[ -f "$1" ] || [ -d "$1" ] || return 1
+
+	case $1 in -*) set -- "./$1" ;; esac
+
+	_poshli_fs_is_owned_by_current_user_uid=$(command id -u 2>/dev/null)
+	_poshli_fs_is_owned_by_current_user_status=$?
+	if [ "$_poshli_fs_is_owned_by_current_user_status" -ne 0 ]; then
+		printf 'poshli: fs_is_owned_by_current_user: could not read user id\n' >&2
+		unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status
+		return 1
+	fi
+	case $_poshli_fs_is_owned_by_current_user_uid in
+		"" | *[!0123456789]*)
+			printf 'poshli: fs_is_owned_by_current_user: could not read user id\n' >&2
+			unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status
+			return 1
+			;;
+	esac
+
+	_poshli_fs_is_owned_by_current_user_line=$(LC_ALL=C command ls -nldL "$1" 2>/dev/null)
+	_poshli_fs_is_owned_by_current_user_status=$?
+	if [ "$_poshli_fs_is_owned_by_current_user_status" -ne 0 ]; then
+		printf 'poshli: fs_is_owned_by_current_user: could not read file owner\n' >&2
+		unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+			_poshli_fs_is_owned_by_current_user_line
+		return 1
+	fi
+	_poshli_fs_is_owned_by_current_user_owner=$(
+		printf '%s\n' "$_poshli_fs_is_owned_by_current_user_line" |
+			LC_ALL=C awk 'NR == 1 { print $3 }' 2>/dev/null
+	)
+	_poshli_fs_is_owned_by_current_user_status=$?
+	if [ "$_poshli_fs_is_owned_by_current_user_status" -ne 0 ]; then
+		printf 'poshli: fs_is_owned_by_current_user: could not read file owner\n' >&2
+		unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+			_poshli_fs_is_owned_by_current_user_line _poshli_fs_is_owned_by_current_user_owner
+		return 1
+	fi
+	case $_poshli_fs_is_owned_by_current_user_owner in
+		"" | *[!0123456789]*)
+			printf 'poshli: fs_is_owned_by_current_user: could not read file owner\n' >&2
+			unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+				_poshli_fs_is_owned_by_current_user_line _poshli_fs_is_owned_by_current_user_owner
+			return 1
+			;;
+	esac
+	if [ "$_poshli_fs_is_owned_by_current_user_owner" = \
+		"$_poshli_fs_is_owned_by_current_user_uid" ]; then
+		unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+			_poshli_fs_is_owned_by_current_user_line _poshli_fs_is_owned_by_current_user_owner
+		return 0
+	fi
+	unset _poshli_fs_is_owned_by_current_user_uid _poshli_fs_is_owned_by_current_user_status \
+		_poshli_fs_is_owned_by_current_user_line _poshli_fs_is_owned_by_current_user_owner
+	return 1
+}
+
+fs_mode_allows() {
+	[ $# -ge 3 ] || return 2
+	case $2 in
+		user|group|other) ;;
+		*)
+			printf 'poshli: fs_mode_allows: invalid class\n' >&2
+			return 1
+			;;
+	esac
+	case $3 in
+		r|w|x) ;;
+		*)
+			printf 'poshli: fs_mode_allows: invalid permission\n' >&2
+			return 1
+			;;
+	esac
+	[ -f "$1" ] || [ -d "$1" ] || return 1
+
+	case $1 in -*) set -- "./$1" "$2" "$3" ;; esac
+
+	_poshli_fs_mode_allows_line=$(LC_ALL=C command ls -ldL "$1" 2>/dev/null)
+	_poshli_fs_mode_allows_status=$?
+	if [ "$_poshli_fs_mode_allows_status" -ne 0 ]; then
+		printf 'poshli: fs_mode_allows: could not read file mode\n' >&2
+		unset _poshli_fs_mode_allows_line _poshli_fs_mode_allows_status
+		return 1
+	fi
+	_poshli_fs_mode_allows_mode=${_poshli_fs_mode_allows_line%"${_poshli_fs_mode_allows_line#??????????}"}
+	case $_poshli_fs_mode_allows_mode in
+		[-dlbcps][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT])
+			;;
+		*)
+			printf 'poshli: fs_mode_allows: could not read file mode\n' >&2
+			unset _poshli_fs_mode_allows_line _poshli_fs_mode_allows_status \
+				_poshli_fs_mode_allows_mode
+			return 1
+			;;
+	esac
+
+	case $2:$3:$_poshli_fs_mode_allows_mode in
+		user:r:?r*|user:w:??w*|user:x:???[xst]*|\
+		group:r:????r*|group:w:?????w*|group:x:??????[xst]*|\
+		other:r:???????r*|other:w:????????w*|other:x:?????????[xst]*)
+			unset _poshli_fs_mode_allows_line _poshli_fs_mode_allows_status \
+				_poshli_fs_mode_allows_mode
+			return 0
+			;;
+	esac
+	unset _poshli_fs_mode_allows_line _poshli_fs_mode_allows_status \
+		_poshli_fs_mode_allows_mode
 	return 1
 }
 fi
