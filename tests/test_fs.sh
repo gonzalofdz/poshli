@@ -564,14 +564,41 @@ for _spec in \
 	"0644 other r 0" "0644 other w 1" "0644 other x 1" \
 	"0666 other w 0" "0777 other x 0" "0000 user r 1" \
 	"0002 other w 0" "0002 user w 1" "0020 group w 0" \
-	"0020 other w 1" "0200 user w 0" "0200 group w 1" \
-	"4755 user x 0" "4644 user x 1" "2755 group x 0" "2644 group x 1"; do
+	"0020 other w 1" "0200 user w 0" "0200 group w 1"; do
 	# shellcheck disable=SC2086  # deliberate field splitting of the test spec
 	set -- $_spec
 	chmod "$1" "$MODE_FILE"
 	fs_mode_allows "$MODE_FILE" "$2" "$3"
 	assert_status "$4" $? "fs_mode_allows: mode $1 $2 $3"
 done
+
+# setuid/setgid bits may be refused by chmod on some filesystems (notably
+# macOS for a non-root user). Probe first and skip those cases if the bit
+# cannot be set; the x/s/t semantics are covered by the sticky-bit cases
+# below and by the Linux matrix when the probe succeeds.
+_fs_setuid_ok=0
+chmod 4755 "$MODE_FILE" 2>/dev/null
+case "$(LC_ALL=C ls -ld "$MODE_FILE")" in ???s*) _fs_setuid_ok=1 ;; esac
+if [ "$_fs_setuid_ok" -eq 1 ]; then
+	chmod 4755 "$MODE_FILE"
+	fs_mode_allows "$MODE_FILE" user x; assert_status 0 $? "fs_mode_allows: mode 4755 user x"
+	chmod 4644 "$MODE_FILE"
+	fs_mode_allows "$MODE_FILE" user x; assert_status 1 $? "fs_mode_allows: mode 4644 user x"
+else
+	printf '  [SKIP] fs_mode_allows setuid x [chmod cannot set setuid on this filesystem]\n'
+fi
+_fs_setgid_ok=0
+chmod 2755 "$MODE_FILE" 2>/dev/null
+case "$(LC_ALL=C ls -ld "$MODE_FILE")" in ??????s*) _fs_setgid_ok=1 ;; esac
+if [ "$_fs_setgid_ok" -eq 1 ]; then
+	chmod 2755 "$MODE_FILE"
+	fs_mode_allows "$MODE_FILE" group x; assert_status 0 $? "fs_mode_allows: mode 2755 group x"
+	chmod 2644 "$MODE_FILE"
+	fs_mode_allows "$MODE_FILE" group x; assert_status 1 $? "fs_mode_allows: mode 2644 group x"
+else
+	printf '  [SKIP] fs_mode_allows setgid x [chmod cannot set setgid on this filesystem]\n'
+fi
+unset _fs_setuid_ok _fs_setgid_ok
 chmod 1777 "$MODE_DIR"
 fs_mode_allows "$MODE_DIR" other x; assert_status 0 $? "fs_mode_allows: 1777 directory other x"
 fs_mode_allows "$MODE_DIR" other w; assert_status 0 $? "fs_mode_allows: 1777 directory other w"
