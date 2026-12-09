@@ -240,10 +240,10 @@ fs_is_world_writable() {
 #	fs_is_world_writable "$state_file" && reject_insecure_state
 #
 	[ $# -ge 1 ] || return 2
-	[ -f "$1" ] || [ -d "$1" ] || return 1
-
-	#	ls would parse a leading '-' operand as an option.
+	#	Prefix a leading '-' before the file tests and ls; both would
+	#	otherwise parse the operand as an option.
 	case $1 in -*) set -- "./$1" ;; esac
+	[ -f "$1" ] || [ -d "$1" ] || return 1
 
 	_poshli_fs_is_world_writable_out=$(LC_ALL=C command ls -ldL "$1" 2>/dev/null)
 	_poshli_fs_is_world_writable_status=$?
@@ -302,9 +302,10 @@ fs_is_owned_by_current_user() {
 #	fs_is_owned_by_current_user "$state_file" || reject_untrusted_state
 #
 	[ $# -ge 1 ] || return 2
-	[ -f "$1" ] || [ -d "$1" ] || return 1
-
+	#	Prefix a leading '-' before the file tests and ls; both would
+	#	otherwise parse the operand as an option.
 	case $1 in -*) set -- "./$1" ;; esac
+	[ -f "$1" ] || [ -d "$1" ] || return 1
 
 	_poshli_fs_is_owned_by_current_user_uid=$(command id -u 2>/dev/null)
 	_poshli_fs_is_owned_by_current_user_status=$?
@@ -397,9 +398,10 @@ fs_mode_allows() {
 			return 1
 			;;
 	esac
-	[ -f "$1" ] || [ -d "$1" ] || return 1
-
+	#	Prefix a leading '-' before the file tests and ls; both would
+	#	otherwise parse the operand as an option.
 	case $1 in -*) set -- "./$1" "$2" "$3" ;; esac
+	[ -f "$1" ] || [ -d "$1" ] || return 1
 
 	_poshli_fs_mode_allows_line=$(LC_ALL=C command ls -ldL "$1" 2>/dev/null)
 	_poshli_fs_mode_allows_status=$?
