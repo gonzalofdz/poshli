@@ -210,4 +210,74 @@ fs_is_plain_text() {
 			;;
 	esac
 }
+
+fs_is_world_writable() {
+#	Returns 0 if the object named by "$1" has the "others write" mode
+#	bit set. Unlike fs_is_writable, this is a mode-bit check, not an
+#	effective-access check: a file the current user can write is not
+#	world-writable, and a file the current user cannot write can still
+#	have the bit set.
+#
+#	The path must be a regular file or a directory (symlinks are
+#	followed). A missing path, a dangling symlink or another file type
+#	returns 1 silently. If the object exists but its mode cannot be read
+#	or interpreted, returns 1 with a diagnostic on stderr.
+#
+#	This is an operational function, like fs_is_plain_text, because it
+#	needs an external tool (ls) and can fail to evaluate. It only reads
+#	the first field (the mode) of one line; it never reads the file
+#	contents. It checks mode bits only: ACLs, read-only mounts, immutable
+#	attributes and the TOCTOU window are not detected. The sticky bit is
+#	not interpreted (/tmp is 1777 and returns 0).
+#
+#	Returns:
+#		0 if the others-write bit is set
+#		1 if it is not set (silently) or the mode cannot be evaluated
+#		  (diagnostic on stderr, no stdout)
+#		2 if no argument is passed
+#
+#	Example of use:
+#	fs_is_world_writable "$state_file" && reject_insecure_state
+#
+	[ $# -ge 1 ] || return 2
+	[ -f "$1" ] || [ -d "$1" ] || return 1
+
+	#	ls would parse a leading '-' operand as an option.
+	case $1 in -*) set -- "./$1" ;; esac
+
+	_poshli_fs_is_world_writable_out=$(LC_ALL=C command ls -ldL "$1" 2>/dev/null)
+	_poshli_fs_is_world_writable_status=$?
+	if [ "$_poshli_fs_is_world_writable_status" -ne 0 ]; then
+		printf 'poshli: fs_is_world_writable: could not read file mode\n' >&2
+		unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status
+		return 1
+	fi
+
+	#	The first 10 characters are the mode string. Extracting them with
+	#	pattern removal avoids depending on the separator or on the file
+	#	name (which may contain spaces or newlines).
+	_poshli_fs_is_world_writable_mode=${_poshli_fs_is_world_writable_out%"${_poshli_fs_is_world_writable_out#??????????}"}
+	case $_poshli_fs_is_world_writable_mode in
+		[-dlbcps][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT])
+			;;
+		*)
+			printf 'poshli: fs_is_world_writable: could not read file mode\n' >&2
+			unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status \
+				_poshli_fs_is_world_writable_mode
+			return 1
+			;;
+	esac
+
+	case $_poshli_fs_is_world_writable_mode in
+		????????w*)
+			unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status \
+				_poshli_fs_is_world_writable_mode
+			return 0
+			;;
+	esac
+
+	unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status \
+		_poshli_fs_is_world_writable_mode
+	return 1
+}
 fi

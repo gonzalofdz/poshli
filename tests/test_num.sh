@@ -499,4 +499,299 @@ assert_eq "" "$_err" "num_to_decimal: success writes nothing to stderr"
 
 unset _dec _dec_wfail
 
+# --- num_scale_decimal ---------------------------------------------------
+assert_eq "7250" "$(num_scale_decimal 72.5 2)" "num_scale_decimal: 72.5 with 2 places"
+assert_eq "1500" "$(num_scale_decimal 1.5 3)" "num_scale_decimal: 1.5 with 3 places"
+assert_eq "123" "$(num_scale_decimal 1.2300 2)" "num_scale_decimal: extra zeros beyond places are exact"
+assert_eq "50" "$(num_scale_decimal .5 2)" "num_scale_decimal: leading decimal point"
+assert_eq "300" "$(num_scale_decimal 3. 2)" "num_scale_decimal: trailing decimal point"
+assert_eq "0" "$(num_scale_decimal -0.00 2)" "num_scale_decimal: negative zero canonicalizes to 0"
+assert_eq "75" "$(num_scale_decimal +007.5 1)" "num_scale_decimal: sign and leading zeros"
+assert_eq "1" "$(num_scale_decimal 0.000000000000000001 18)" "num_scale_decimal: 18 places"
+assert_eq "1500000000000000000" "$(num_scale_decimal 1.5 18)" "num_scale_decimal: result is not 32-bit limited"
+assert_eq "7250" "$(num_scale_decimal 72.50 0002)" "num_scale_decimal: leading zeros in places"
+assert_eq "0" "$(num_scale_decimal 0.000 0)" "num_scale_decimal: zero with zero places"
+assert_eq "1" "$(num_scale_decimal 1.000 0)" "num_scale_decimal: integer with zero places"
+assert_eq "0" "$(num_scale_decimal 000 0)" "num_scale_decimal: zero integer"
+assert_eq "9999999999" "$(num_scale_decimal 99999999.99 2)" "num_scale_decimal: result may exceed 32 bits"
+
+num_scale_decimal; assert_status 2 $? "num_scale_decimal: no arguments (status 2)"
+num_scale_decimal 1; assert_status 2 $? "num_scale_decimal: one argument (status 2)"
+num_scale_decimal 1.5 19; assert_status 1 $? "num_scale_decimal: 19 places (status 1)"
+num_scale_decimal 1.5 00019; assert_status 1 $? "num_scale_decimal: 00019 places (status 1)"
+num_scale_decimal 1.234 2; assert_status 1 $? "num_scale_decimal: inexact (status 1)"
+num_scale_decimal 1.2030 2; assert_status 1 $? "num_scale_decimal: non-zero extra digit (status 1)"
+num_scale_decimal . 2; assert_status 1 $? "num_scale_decimal: isolated point (status 1)"
+num_scale_decimal 1e3 2; assert_status 1 $? "num_scale_decimal: scientific notation (status 1)"
+num_scale_decimal 1.2.3 2; assert_status 1 $? "num_scale_decimal: multiple points (status 1)"
+num_scale_decimal "" 2; assert_status 1 $? "num_scale_decimal: empty value (status 1)"
+num_scale_decimal 1 ""; assert_status 1 $? "num_scale_decimal: empty places (status 1)"
+num_scale_decimal 1 +2; assert_status 1 $? "num_scale_decimal: signed places (status 1)"
+num_scale_decimal 1 -2; assert_status 1 $? "num_scale_decimal: negative places (status 1)"
+assert_eq "150" "$(num_scale_decimal 1.5 2 extra)" "num_scale_decimal: extra arguments ignored"
+
+_err=$(num_scale_decimal 1.234 2 2>&1 >/dev/null)
+assert_eq "poshli: num_scale_decimal: value is not exactly representable" "$_err" \
+	"num_scale_decimal: inexact uses the exactness diagnostic"
+_err=$(num_scale_decimal 1.5 19 2>&1 >/dev/null)
+assert_eq "poshli: num_scale_decimal: invalid decimal places" "$_err" \
+	"num_scale_decimal: out-of-range places uses the places diagnostic"
+_err=$(num_scale_decimal x 2 2>&1 >/dev/null)
+assert_eq "poshli: num_scale_decimal: invalid value" "$_err" \
+	"num_scale_decimal: invalid value uses the value diagnostic"
+unset _err
+
+(
+	set -u
+	num_scale_decimal 1.5 2 >/dev/null
+)
+assert_status 0 $? "num_scale_decimal works under set -u"
+(
+	set -u
+	num_scale_decimal >/dev/null 2>&1
+)
+assert_status 2 $? "num_scale_decimal: no arguments under set -u (status 2)"
+
+(
+	num_scale_decimal 1.5 2 >/dev/null &&
+		[ -z "${_poshli_num_scale_decimal_places+x}${_poshli_num_scale_decimal_value+x}${_poshli_num_scale_decimal_sign+x}${_poshli_num_scale_decimal_integer+x}${_poshli_num_scale_decimal_fraction+x}${_poshli_num_scale_decimal_keep+x}${_poshli_num_scale_decimal_rest+x}${_poshli_num_scale_decimal_i+x}${_poshli_num_scale_decimal_result+x}" ]
+)
+assert_true $? "num_scale_decimal: temporaries are cleaned on success"
+
+_scale_wfail=0
+( exec 1>&-
+	num_scale_decimal 1.5 2 2>/dev/null
+	_st=$?
+	[ -z "${_poshli_num_scale_decimal_places+x}${_poshli_num_scale_decimal_value+x}${_poshli_num_scale_decimal_sign+x}${_poshli_num_scale_decimal_integer+x}${_poshli_num_scale_decimal_fraction+x}${_poshli_num_scale_decimal_keep+x}${_poshli_num_scale_decimal_rest+x}${_poshli_num_scale_decimal_i+x}${_poshli_num_scale_decimal_result+x}" ] || _st=9
+	exit "$_st" ) || _scale_wfail=$?
+_test_assert_write_failure "$_scale_wfail" "num_scale_decimal: write failure returns 1 and cleans temporaries"
+
+# --- num_in_range --------------------------------------------------------
+num_in_range 50 0 100; assert_status 0 $? "num_in_range: inside the interval"
+num_in_range 0 0 100; assert_status 0 $? "num_in_range: lower bound is inclusive"
+num_in_range 100 0 100; assert_status 0 $? "num_in_range: upper bound is inclusive"
+num_in_range 101 0 100; assert_status 1 $? "num_in_range: above the interval"
+num_in_range -5 -10 10; assert_status 0 $? "num_in_range: negative inside the interval"
+num_in_range -11 -10 10; assert_status 1 $? "num_in_range: negative below the interval"
+num_in_range 1 10 0; assert_status 1 $? "num_in_range: min greater than max"
+num_in_range +007 0 10; assert_status 0 $? "num_in_range: plus sign and leading zeros"
+num_in_range 000 0 0; assert_status 0 $? "num_in_range: all-zero values"
+num_in_range 999999999999999999999999999999 0 1000000000000000000000000000000
+assert_status 0 $? "num_in_range: 30-digit value inside the interval"
+num_in_range 1000000000000000000000000000001 0 1000000000000000000000000000000
+assert_status 1 $? "num_in_range: 31-digit value above the interval"
+num_in_range 1 0; assert_status 1 $? "num_in_range: missing argument (status 1)"
+num_in_range 1; assert_status 1 $? "num_in_range: one argument (status 1)"
+num_in_range; assert_status 1 $? "num_in_range: no arguments (status 1)"
+num_in_range x 0 1; assert_status 1 $? "num_in_range: invalid value"
+num_in_range 1 x 3; assert_status 1 $? "num_in_range: invalid minimum"
+num_in_range 1 0 x; assert_status 1 $? "num_in_range: invalid maximum"
+num_in_range "" 0 1; assert_status 1 $? "num_in_range: empty value"
+num_in_range 1 0 2 extra; assert_status 0 $? "num_in_range: extra arguments ignored"
+
+(
+	_out=$(num_in_range 101 0 100 2>&1)
+	_st=$?
+	[ "$_st" -eq 1 ] && [ -z "$_out" ]
+)
+assert_true $? "num_in_range: false result is silent"
+(
+	set -u
+	num_in_range 1 0 2
+)
+assert_status 0 $? "num_in_range works under set -u"
+
+(
+	_test_shim_awk fail
+	num_in_range 1 0 2
+)
+assert_status 1 $? "num_in_range: failing awk is false (status 1)"
+(
+	_test_shim_awk missing
+	num_in_range 1 0 2
+)
+assert_status 1 $? "num_in_range: missing awk is false (status 1)"
+(
+	_test_shim_awk partial
+	num_in_range 1 0 2
+)
+assert_status 1 $? "num_in_range: partial awk output is false (status 1)"
+(
+	_test_shim_awk garbage
+	num_in_range 1 0 2
+)
+assert_status 1 $? "num_in_range: garbage awk output is false (status 1)"
+(
+	_test_shim_awk empty
+	num_in_range 1 0 2
+)
+assert_status 1 $? "num_in_range: empty awk output is false (status 1)"
+(
+	_test_shim_awk valid-extra
+	num_in_range 1 0 2
+)
+assert_status 1 $? "num_in_range: extra awk output is false (status 1)"
+
+# --- num_clamp -----------------------------------------------------------
+assert_eq "100" "$(num_clamp 150 0 100)" "num_clamp: above the interval"
+assert_eq "0" "$(num_clamp -7 0 100)" "num_clamp: below the interval"
+assert_eq "50" "$(num_clamp 50 0 100)" "num_clamp: inside the interval"
+assert_eq "7" "$(num_clamp +007 -10 10)" "num_clamp: plus sign and leading zeros"
+assert_eq "0" "$(num_clamp -0 -10 10)" "num_clamp: negative zero"
+assert_eq "1000000000000000000000000000000" "$(num_clamp 999999999999999999999999999999999999 0 1000000000000000000000000000000)" "num_clamp: 36-digit value above the interval"
+assert_eq "999999999999999999999999999999" "$(num_clamp 999999999999999999999999999999 0 1000000000000000000000000000000)" "num_clamp: 30-digit value inside the interval"
+(
+	_out=$(num_clamp 5 10 0 2>/dev/null)
+	_st=$?
+	[ "$_st" -eq 1 ] && [ -z "$_out" ]
+)
+assert_true $? "num_clamp: invalid bounds print nothing to stdout"
+
+num_clamp; assert_status 2 $? "num_clamp: no arguments (status 2)"
+num_clamp 1; assert_status 2 $? "num_clamp: one argument (status 2)"
+num_clamp 1 2; assert_status 2 $? "num_clamp: two arguments (status 2)"
+num_clamp 1.5 0 2; assert_status 1 $? "num_clamp: invalid value (status 1)"
+num_clamp 1 x 2; assert_status 1 $? "num_clamp: invalid minimum (status 1)"
+num_clamp 1 0 x; assert_status 1 $? "num_clamp: invalid maximum (status 1)"
+num_clamp 5 10 0; assert_status 1 $? "num_clamp: min greater than max (status 1)"
+assert_eq "7" "$(num_clamp 7 0 10 extra)" "num_clamp: extra arguments ignored"
+
+_err=$(num_clamp 1.5 0 2 2>&1 >/dev/null)
+assert_eq "poshli: num_clamp: invalid value" "$_err" "num_clamp: invalid value diagnostic"
+_err=$(num_clamp 5 10 0 2>&1 >/dev/null)
+assert_eq "poshli: num_clamp: invalid bounds" "$_err" "num_clamp: invalid bounds diagnostic"
+unset _err
+
+(
+	set -u
+	num_clamp 5 0 10 >/dev/null
+)
+assert_status 0 $? "num_clamp works under set -u"
+(
+	set -u
+	num_clamp >/dev/null 2>&1
+)
+assert_status 2 $? "num_clamp: no arguments under set -u (status 2)"
+
+(
+	_test_shim_awk fail
+	_out=$(num_clamp 5 0 10 2>/dev/null)
+	_st=$?
+	_err=$(num_clamp 5 0 10 2>&1 >/dev/null)
+	[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ "$_err" = "poshli: num_clamp: could not compare values" ]
+)
+assert_true $? "num_clamp: failing awk returns 1 with comparison diagnostic"
+(
+	_test_shim_awk garbage
+	_out=$(num_clamp 5 0 10 2>/dev/null)
+	_st=$?
+	[ "$_st" -eq 1 ] && [ -z "$_out" ]
+)
+assert_true $? "num_clamp: garbage awk output returns 1 with empty stdout"
+
+_clamp_wfail=0
+( exec 1>&-
+	num_clamp 5 0 10 2>/dev/null
+	_st=$?
+	[ -z "${_poshli_num_clamp_result+x}${_poshli_num_clamp_status+x}${_poshli_num_clamp_value+x}${_poshli_num_clamp_sign+x}" ] || _st=9
+	exit "$_st" ) || _clamp_wfail=$?
+_test_assert_write_failure "$_clamp_wfail" "num_clamp: write failure returns 1 and cleans temporaries"
+
+# --- num_muldiv ----------------------------------------------------------
+assert_eq "37500" "$(num_muldiv 150000 900 3600 floor)" "num_muldiv: mW*s to mWh"
+assert_eq "14336000" "$(num_muldiv 280000 51200 1000 floor)" "num_muldiv: mAh*mV to mWh"
+assert_eq "500000" "$(num_muldiv 10000 50000 1000 floor)" "num_muldiv: mA*mV to mW"
+assert_eq "2147483647" "$(num_muldiv 2147483647 2 2 trunc)" "num_muldiv: product beyond 32 bits, safe result"
+assert_eq "-2147483647" "$(num_muldiv -2147483647 2 2 trunc)" "num_muldiv: negative limit"
+assert_eq "3" "$(num_muldiv 7 1 2 trunc)" "num_muldiv: trunc positive"
+assert_eq "3" "$(num_muldiv 7 1 2 floor)" "num_muldiv: floor positive"
+assert_eq "4" "$(num_muldiv 7 1 2 ceil)" "num_muldiv: ceil positive"
+assert_eq "4" "$(num_muldiv 7 1 2 round)" "num_muldiv: round positive"
+assert_eq "-3" "$(num_muldiv -7 1 2 trunc)" "num_muldiv: trunc negative"
+assert_eq "-4" "$(num_muldiv -7 1 2 floor)" "num_muldiv: floor negative"
+assert_eq "-3" "$(num_muldiv -7 1 2 ceil)" "num_muldiv: ceil negative"
+assert_eq "-4" "$(num_muldiv -7 1 2 round)" "num_muldiv: round negative"
+assert_eq "2" "$(num_muldiv 5 1 2 trunc)" "num_muldiv: trunc tie"
+assert_eq "2" "$(num_muldiv 5 1 2 floor)" "num_muldiv: floor tie"
+assert_eq "3" "$(num_muldiv 5 1 2 ceil)" "num_muldiv: ceil tie"
+assert_eq "3" "$(num_muldiv 5 1 2 round)" "num_muldiv: round tie away from zero"
+assert_eq "-2" "$(num_muldiv -5 1 2 trunc)" "num_muldiv: trunc negative tie"
+assert_eq "-3" "$(num_muldiv -5 1 2 floor)" "num_muldiv: floor negative tie"
+assert_eq "-2" "$(num_muldiv -5 1 2 ceil)" "num_muldiv: ceil negative tie"
+assert_eq "-3" "$(num_muldiv -5 1 2 round)" "num_muldiv: round negative tie away from zero"
+assert_eq "0" "$(num_muldiv 1 1 2 trunc)" "num_muldiv: trunc below one"
+assert_eq "0" "$(num_muldiv 1 1 2 floor)" "num_muldiv: floor below one"
+assert_eq "1" "$(num_muldiv 1 1 2 ceil)" "num_muldiv: ceil below one"
+assert_eq "1" "$(num_muldiv 1 1 2 round)" "num_muldiv: round below one"
+assert_eq "0" "$(num_muldiv -1 1 2 trunc)" "num_muldiv: trunc negative below one"
+assert_eq "-1" "$(num_muldiv -1 1 2 floor)" "num_muldiv: floor negative below one"
+assert_eq "0" "$(num_muldiv -1 1 2 ceil)" "num_muldiv: ceil negative below one"
+assert_eq "-1" "$(num_muldiv -1 1 2 round)" "num_muldiv: round negative below one"
+assert_eq "42" "$(num_muldiv 21 2 1 trunc)" "num_muldiv: c = 1"
+assert_eq "0" "$(num_muldiv 0 -5 1 trunc)" "num_muldiv: zero product is not negative zero"
+assert_eq "0" "$(num_muldiv -1 1 2 trunc)" "num_muldiv: trunc does not print -0"
+assert_eq "0" "$(num_muldiv -1 1 2 ceil)" "num_muldiv: ceil does not print -0"
+assert_eq "14" "$(num_muldiv +007 2 1 trunc)" "num_muldiv: plus sign and leading zeros"
+assert_eq "0" "$(num_muldiv 000 5 1 trunc)" "num_muldiv: zero with leading zeros"
+
+num_muldiv; assert_status 2 $? "num_muldiv: no arguments (status 2)"
+num_muldiv 1; assert_status 2 $? "num_muldiv: one argument (status 2)"
+num_muldiv 1 1 1; assert_status 2 $? "num_muldiv: three arguments (status 2)"
+num_muldiv 1 1 1 TRUNC; assert_status 1 $? "num_muldiv: mode is case-sensitive"
+num_muldiv 1 1 1 x; assert_status 1 $? "num_muldiv: invalid mode"
+num_muldiv x 1 1 trunc; assert_status 1 $? "num_muldiv: invalid a"
+num_muldiv 1 x 1 trunc; assert_status 1 $? "num_muldiv: invalid b"
+num_muldiv 1 1 x trunc; assert_status 1 $? "num_muldiv: invalid c"
+num_muldiv 1 1 0 trunc; assert_status 1 $? "num_muldiv: c = 0"
+num_muldiv 1 1 -1 trunc; assert_status 1 $? "num_muldiv: negative c"
+num_muldiv 2147483648 1 1 trunc; assert_status 1 $? "num_muldiv: a above range"
+num_muldiv 1 2147483648 1 trunc; assert_status 1 $? "num_muldiv: b above range"
+num_muldiv 1 1 2147483648 trunc; assert_status 1 $? "num_muldiv: c above range"
+num_muldiv 94906267 94906267 94906267 trunc
+assert_status 1 $? "num_muldiv: rounded product is rejected"
+num_muldiv 67108864 67108864 1 trunc; assert_status 1 $? "num_muldiv: result 2^52 is rejected"
+num_muldiv 100000 100000 1 trunc; assert_status 1 $? "num_muldiv: result above 32 bits is rejected"
+num_muldiv 2147483647 2 1 trunc; assert_status 1 $? "num_muldiv: result above limit is rejected"
+assert_eq "2147483647" "$(num_muldiv 2147483647 2 2 floor)" "num_muldiv: floor at the result limit"
+
+_err=$(num_muldiv 1 1 0 trunc 2>&1 >/dev/null)
+assert_eq "poshli: num_muldiv: operand out of range" "$_err" "num_muldiv: operand diagnostic"
+_err=$(num_muldiv 94906267 94906267 94906267 trunc 2>&1 >/dev/null)
+assert_eq "poshli: num_muldiv: product out of range" "$_err" "num_muldiv: product diagnostic"
+_err=$(num_muldiv 100000 100000 1 trunc 2>&1 >/dev/null)
+assert_eq "poshli: num_muldiv: result out of range" "$_err" "num_muldiv: result diagnostic"
+_err=$(num_muldiv 1 1 1 x 2>&1 >/dev/null)
+assert_eq "poshli: num_muldiv: invalid mode" "$_err" "num_muldiv: mode diagnostic"
+unset _err
+
+(
+	set -u
+	num_muldiv 7 1 2 trunc >/dev/null
+)
+assert_status 0 $? "num_muldiv works under set -u"
+(
+	set -u
+	num_muldiv >/dev/null 2>&1
+)
+assert_status 2 $? "num_muldiv: no arguments under set -u (status 2)"
+
+for _mode in fail missing partial garbage empty valid-extra; do
+	(
+		_test_shim_awk "$_mode"
+		_out=$(num_muldiv 7 1 2 trunc 2>/dev/null)
+		_st=$?
+		[ "$_st" -eq 1 ] && [ -z "$_out" ]
+	)
+	assert_true $? "num_muldiv: awk mode $_mode returns 1 with empty stdout"
+done
+unset _mode
+
+_mul_wfail=0
+( exec 1>&-
+	num_muldiv 7 1 2 trunc 2>/dev/null
+	_st=$?
+	[ -z "${_poshli_num_muldiv_out+x}${_poshli_num_muldiv_status+x}" ] || _st=9
+	exit "$_st" ) || _mul_wfail=$?
+_test_assert_write_failure "$_mul_wfail" "num_muldiv: write failure returns 1 and cleans temporaries"
+
 test_summary

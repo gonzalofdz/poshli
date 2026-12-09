@@ -222,8 +222,34 @@ _test_shim_wc() {
 	}
 }
 
+# Install a controlled external shim for ls. fs_is_world_writable uses
+# "command ls", which bypasses shell functions, so only the executable shim
+# can work. BusyBox may resolve ls as an applet and ignore PATH; the caller
+# records a documented [SKIP] in that case.
+_test_shim_ls() {
+	POSHLI_TEST_LS_MODE="$1"
+	export POSHLI_TEST_LS_MODE
+	_test_shim_dir="${TMPDIR:-/tmp}/poshli_shim_ls_$$"
+	rm -rf "$_test_shim_dir" 2>/dev/null
+	if mkdir -p "$_test_shim_dir" 2>/dev/null &&
+		ln -sf "$TEST_DIR/shims/ls" "$_test_shim_dir/ls" 2>/dev/null; then
+		PATH="$_test_shim_dir:$PATH"
+		export PATH
+		case "$(command -v ls)" in
+		"$_test_shim_dir/ls")
+			# Probe with a mode that must fail before trusting PATH.
+			if ! POSHLI_TEST_LS_MODE=fail command ls -ldL . >/dev/null 2>&1; then
+				return 0
+			fi
+			;;
+		esac
+	fi
+	# No function fallback: "command ls" bypasses shell functions.
+	return 1
+}
+
 _test_cleanup_shims() {
-	rm -rf "${TMPDIR:-/tmp}/poshli_shim_awk_$$" "${TMPDIR:-/tmp}/poshli_shim_od_$$" "${TMPDIR:-/tmp}/poshli_shim_wc_$$"
+	rm -rf "${TMPDIR:-/tmp}/poshli_shim_awk_$$" "${TMPDIR:-/tmp}/poshli_shim_od_$$" "${TMPDIR:-/tmp}/poshli_shim_wc_$$" "${TMPDIR:-/tmp}/poshli_shim_ls_$$"
 }
 
 trap '_test_cleanup_shims' 0 INT TERM HUP

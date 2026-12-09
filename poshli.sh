@@ -173,6 +173,336 @@ num_randomize() {
 	return 0
 }
 
+num_scale_decimal() {
+	[ $# -ge 2 ] || return 2
+	num_is_number "$1" || {
+		printf 'poshli: num_scale_decimal: invalid value\n' >&2
+		return 1
+	}
+	num_is_natural "$2" || {
+		printf 'poshli: num_scale_decimal: invalid decimal places\n' >&2
+		return 1
+	}
+
+	_poshli_num_scale_decimal_places=${2#"${2%%[!0]*}"}
+	[ -n "$_poshli_num_scale_decimal_places" ] || _poshli_num_scale_decimal_places=0
+	if [ ${#_poshli_num_scale_decimal_places} -gt 2 ] ||
+		[ "$_poshli_num_scale_decimal_places" -gt 18 ]; then
+		printf 'poshli: num_scale_decimal: invalid decimal places\n' >&2
+		unset _poshli_num_scale_decimal_places
+		return 1
+	fi
+
+	_poshli_num_scale_decimal_value=$1
+	case $_poshli_num_scale_decimal_value in
+		-*)
+			_poshli_num_scale_decimal_sign=-
+			_poshli_num_scale_decimal_value=${_poshli_num_scale_decimal_value#-}
+			;;
+		+*)
+			_poshli_num_scale_decimal_sign=
+			_poshli_num_scale_decimal_value=${_poshli_num_scale_decimal_value#+}
+			;;
+		*) _poshli_num_scale_decimal_sign= ;;
+	esac
+	case $_poshli_num_scale_decimal_value in
+		*.*)
+			_poshli_num_scale_decimal_integer=${_poshli_num_scale_decimal_value%%.*}
+			_poshli_num_scale_decimal_fraction=${_poshli_num_scale_decimal_value#*.}
+			;;
+		*)
+			_poshli_num_scale_decimal_integer=$_poshli_num_scale_decimal_value
+			_poshli_num_scale_decimal_fraction=
+			;;
+	esac
+
+	_poshli_num_scale_decimal_integer=${_poshli_num_scale_decimal_integer#"${_poshli_num_scale_decimal_integer%%[!0]*}"}
+	[ -n "$_poshli_num_scale_decimal_integer" ] || _poshli_num_scale_decimal_integer=0
+
+	_poshli_num_scale_decimal_keep=
+	_poshli_num_scale_decimal_rest=$_poshli_num_scale_decimal_fraction
+	_poshli_num_scale_decimal_i=0
+	while [ "$_poshli_num_scale_decimal_i" -lt "$_poshli_num_scale_decimal_places" ] &&
+		[ -n "$_poshli_num_scale_decimal_rest" ]; do
+		_poshli_num_scale_decimal_keep=${_poshli_num_scale_decimal_keep}${_poshli_num_scale_decimal_rest%"${_poshli_num_scale_decimal_rest#?}"}
+		_poshli_num_scale_decimal_rest=${_poshli_num_scale_decimal_rest#?}
+		_poshli_num_scale_decimal_i=$((_poshli_num_scale_decimal_i + 1))
+	done
+	while [ "${#_poshli_num_scale_decimal_keep}" -lt "$_poshli_num_scale_decimal_places" ]; do
+		_poshli_num_scale_decimal_keep=${_poshli_num_scale_decimal_keep}0
+	done
+	case $_poshli_num_scale_decimal_rest in
+		*[!0]*)
+			printf 'poshli: num_scale_decimal: value is not exactly representable\n' >&2
+			unset _poshli_num_scale_decimal_places _poshli_num_scale_decimal_value \
+				_poshli_num_scale_decimal_sign _poshli_num_scale_decimal_integer \
+				_poshli_num_scale_decimal_fraction _poshli_num_scale_decimal_keep \
+				_poshli_num_scale_decimal_rest _poshli_num_scale_decimal_i
+			return 1
+			;;
+	esac
+
+	_poshli_num_scale_decimal_result=${_poshli_num_scale_decimal_integer}${_poshli_num_scale_decimal_keep}
+	_poshli_num_scale_decimal_result=${_poshli_num_scale_decimal_result#"${_poshli_num_scale_decimal_result%%[!0]*}"}
+	[ -n "$_poshli_num_scale_decimal_result" ] || _poshli_num_scale_decimal_result=0
+	if [ "$_poshli_num_scale_decimal_result" = 0 ]; then
+		_poshli_num_scale_decimal_sign=
+	else
+		_poshli_num_scale_decimal_result=${_poshli_num_scale_decimal_sign}${_poshli_num_scale_decimal_result}
+	fi
+
+	printf '%s\n' "$_poshli_num_scale_decimal_result" || {
+		printf 'poshli: num_scale_decimal: could not write result\n' >&2
+		unset _poshli_num_scale_decimal_places _poshli_num_scale_decimal_value \
+			_poshli_num_scale_decimal_sign _poshli_num_scale_decimal_integer \
+			_poshli_num_scale_decimal_fraction _poshli_num_scale_decimal_keep \
+			_poshli_num_scale_decimal_rest _poshli_num_scale_decimal_i \
+			_poshli_num_scale_decimal_result
+		return 1
+	}
+	unset _poshli_num_scale_decimal_places _poshli_num_scale_decimal_value \
+		_poshli_num_scale_decimal_sign _poshli_num_scale_decimal_integer \
+		_poshli_num_scale_decimal_fraction _poshli_num_scale_decimal_keep \
+		_poshli_num_scale_decimal_rest _poshli_num_scale_decimal_i \
+		_poshli_num_scale_decimal_result
+	return 0
+}
+
+num_in_range() {
+	[ $# -ge 3 ] || return 1
+	num_is_integer "$1" || return 1
+	num_is_integer "$2" || return 1
+	num_is_integer "$3" || return 1
+
+	_poshli_num_in_range_result=$(LC_ALL=C awk -v v="$1" -v lo="$2" -v hi="$3" '
+		function cmp(x, y,   sx, sy, lx, ly) {
+			x = x ""; y = y ""
+			sx = 1; sy = 1
+			if (substr(x, 1, 1) == "-") { sx = -1; x = substr(x, 2) }
+			else if (substr(x, 1, 1) == "+") { x = substr(x, 2) }
+			if (substr(y, 1, 1) == "-") { sy = -1; y = substr(y, 2) }
+			else if (substr(y, 1, 1) == "+") { y = substr(y, 2) }
+			sub(/^0+/, "", x); if (x == "") x = "0"
+			sub(/^0+/, "", y); if (y == "") y = "0"
+			if (x == "0") sx = 0
+			if (y == "0") sy = 0
+			if (sx != sy) return (sx < sy) ? -1 : 1
+			if (sx == 0) return 0
+			lx = length(x); ly = length(y)
+			if (lx != ly) return (lx < ly) ? -sx : sx
+			if (x == y) return 0
+			return (x < y) ? -sx : sx
+		}
+		BEGIN {
+			if (cmp(lo, hi) > 0) { print "OUT"; exit 0 }
+			if (cmp(v, lo) < 0 || cmp(v, hi) > 0) { print "OUT"; exit 0 }
+			print "IN"
+		}' 2>/dev/null)
+	_poshli_num_in_range_status=$?
+	if [ "$_poshli_num_in_range_status" -ne 0 ]; then
+		unset _poshli_num_in_range_result _poshli_num_in_range_status
+		return 1
+	fi
+	case $_poshli_num_in_range_result in
+		IN)
+			unset _poshli_num_in_range_result _poshli_num_in_range_status
+			return 0
+			;;
+		*)
+			unset _poshli_num_in_range_result _poshli_num_in_range_status
+			return 1
+			;;
+	esac
+}
+
+num_clamp() {
+	[ $# -ge 3 ] || return 2
+	num_is_integer "$1" || {
+		printf 'poshli: num_clamp: invalid value\n' >&2
+		return 1
+	}
+	num_is_integer "$2" || {
+		printf 'poshli: num_clamp: invalid value\n' >&2
+		return 1
+	}
+	num_is_integer "$3" || {
+		printf 'poshli: num_clamp: invalid value\n' >&2
+		return 1
+	}
+
+	_poshli_num_clamp_result=$(LC_ALL=C awk -v v="$1" -v lo="$2" -v hi="$3" '
+		function cmp(x, y,   sx, sy, lx, ly) {
+			x = x ""; y = y ""
+			sx = 1; sy = 1
+			if (substr(x, 1, 1) == "-") { sx = -1; x = substr(x, 2) }
+			else if (substr(x, 1, 1) == "+") { x = substr(x, 2) }
+			if (substr(y, 1, 1) == "-") { sy = -1; y = substr(y, 2) }
+			else if (substr(y, 1, 1) == "+") { y = substr(y, 2) }
+			sub(/^0+/, "", x); if (x == "") x = "0"
+			sub(/^0+/, "", y); if (y == "") y = "0"
+			if (x == "0") sx = 0
+			if (y == "0") sy = 0
+			if (sx != sy) return (sx < sy) ? -1 : 1
+			if (sx == 0) return 0
+			lx = length(x); ly = length(y)
+			if (lx != ly) return (lx < ly) ? -sx : sx
+			if (x == y) return 0
+			return (x < y) ? -sx : sx
+		}
+		BEGIN {
+			if (cmp(lo, hi) > 0) { print "INVALID"; exit 0 }
+			if (cmp(v, lo) < 0) { print "lo"; exit 0 }
+			if (cmp(v, hi) > 0) { print "hi"; exit 0 }
+			print "v"
+		}' 2>/dev/null)
+	_poshli_num_clamp_status=$?
+	if [ "$_poshli_num_clamp_status" -ne 0 ]; then
+		printf 'poshli: num_clamp: could not compare values\n' >&2
+		unset _poshli_num_clamp_result _poshli_num_clamp_status
+		return 1
+	fi
+	case $_poshli_num_clamp_result in
+		lo) _poshli_num_clamp_value=$2 ;;
+		hi) _poshli_num_clamp_value=$3 ;;
+		v)  _poshli_num_clamp_value=$1 ;;
+		INVALID)
+			printf 'poshli: num_clamp: invalid bounds\n' >&2
+			unset _poshli_num_clamp_result _poshli_num_clamp_status
+			return 1
+			;;
+		*)
+			printf 'poshli: num_clamp: could not compare values\n' >&2
+			unset _poshli_num_clamp_result _poshli_num_clamp_status
+			return 1
+			;;
+	esac
+
+	case $_poshli_num_clamp_value in
+		-*)
+			_poshli_num_clamp_sign=-
+			_poshli_num_clamp_value=${_poshli_num_clamp_value#-}
+			;;
+		+*)
+			_poshli_num_clamp_sign=
+			_poshli_num_clamp_value=${_poshli_num_clamp_value#+}
+			;;
+		*) _poshli_num_clamp_sign= ;;
+	esac
+	_poshli_num_clamp_value=${_poshli_num_clamp_value#"${_poshli_num_clamp_value%%[!0]*}"}
+	[ -n "$_poshli_num_clamp_value" ] || _poshli_num_clamp_value=0
+	if [ "$_poshli_num_clamp_value" = 0 ]; then
+		_poshli_num_clamp_sign=
+	else
+		_poshli_num_clamp_value=${_poshli_num_clamp_sign}${_poshli_num_clamp_value}
+	fi
+
+	printf '%s\n' "$_poshli_num_clamp_value" || {
+		printf 'poshli: num_clamp: could not write result\n' >&2
+		unset _poshli_num_clamp_result _poshli_num_clamp_status \
+			_poshli_num_clamp_value _poshli_num_clamp_sign
+		return 1
+	}
+	unset _poshli_num_clamp_result _poshli_num_clamp_status \
+		_poshli_num_clamp_value _poshli_num_clamp_sign
+	return 0
+}
+
+num_muldiv() {
+	[ $# -ge 4 ] || return 2
+	case $4 in
+		trunc|floor|ceil|round) ;;
+		*)
+			printf 'poshli: num_muldiv: invalid mode\n' >&2
+			return 1
+			;;
+	esac
+	num_is_integer "$1" || {
+		printf 'poshli: num_muldiv: invalid input\n' >&2
+		return 1
+	}
+	num_is_integer "$2" || {
+		printf 'poshli: num_muldiv: invalid input\n' >&2
+		return 1
+	}
+	num_is_integer "$3" || {
+		printf 'poshli: num_muldiv: invalid input\n' >&2
+		return 1
+	}
+
+	_poshli_num_muldiv_out=$(LC_ALL=C awk -v a="$1" -v b="$2" -v c="$3" -v mode="$4" '
+		BEGIN {
+			if (a < -2147483647 || a > 2147483647) exit 3
+			if (b < -2147483647 || b > 2147483647) exit 3
+			if (c < 1 || c > 2147483647) exit 3
+			p = a * b
+			if (p > 4503599627370496 || p < -4503599627370496) exit 4
+			q = int(p / c)
+			r = p - q * c
+			if (p >= 0) {
+				if (r < 0) { q--; r += c }
+				else if (r >= c) { q++; r -= c }
+			} else {
+				if (r > 0) { q++; r -= c }
+				else if (r <= -c) { q--; r += c }
+			}
+			if (mode == "trunc") { }
+			else if (mode == "floor") { if (p < 0 && r != 0) q-- }
+			else if (mode == "ceil")  { if (p > 0 && r != 0) q++ }
+			else if (mode == "round") {
+				ar = (r < 0) ? -r : r
+				if (2 * ar >= c) { if (p < 0) q--; else q++ }
+			}
+			else exit 6
+			if (q > 2147483647 || q < -2147483647) exit 5
+			if (q == 0) q = 0
+			printf "%.0f\n", q
+		}' 2>/dev/null)
+	_poshli_num_muldiv_status=$?
+
+	case $_poshli_num_muldiv_status in
+		0) ;;
+		3)
+			printf 'poshli: num_muldiv: operand out of range\n' >&2
+			unset _poshli_num_muldiv_out _poshli_num_muldiv_status
+			return 1
+			;;
+		4)
+			printf 'poshli: num_muldiv: product out of range\n' >&2
+			unset _poshli_num_muldiv_out _poshli_num_muldiv_status
+			return 1
+			;;
+		5)
+			printf 'poshli: num_muldiv: result out of range\n' >&2
+			unset _poshli_num_muldiv_out _poshli_num_muldiv_status
+			return 1
+			;;
+		6)
+			printf 'poshli: num_muldiv: invalid mode\n' >&2
+			unset _poshli_num_muldiv_out _poshli_num_muldiv_status
+			return 1
+			;;
+		*)
+			printf 'poshli: num_muldiv: could not compute\n' >&2
+			unset _poshli_num_muldiv_out _poshli_num_muldiv_status
+			return 1
+			;;
+	esac
+
+	if ! num_is_integer "$_poshli_num_muldiv_out"; then
+		printf 'poshli: num_muldiv: could not compute\n' >&2
+		unset _poshli_num_muldiv_out _poshli_num_muldiv_status
+		return 1
+	fi
+
+	printf '%s\n' "$_poshli_num_muldiv_out" || {
+		printf 'poshli: num_muldiv: could not write result\n' >&2
+		unset _poshli_num_muldiv_out _poshli_num_muldiv_status
+		return 1
+	}
+	unset _poshli_num_muldiv_out _poshli_num_muldiv_status
+	return 0
+}
+
 fi
 
 if [ -z "${_POSHLI_FS_LOADED+x}" ]; then
@@ -296,6 +626,45 @@ fs_is_plain_text() {
 			return 1
 			;;
 	esac
+}
+
+fs_is_world_writable() {
+	[ $# -ge 1 ] || return 2
+	[ -f "$1" ] || [ -d "$1" ] || return 1
+
+	case $1 in -*) set -- "./$1" ;; esac
+
+	_poshli_fs_is_world_writable_out=$(LC_ALL=C command ls -ldL "$1" 2>/dev/null)
+	_poshli_fs_is_world_writable_status=$?
+	if [ "$_poshli_fs_is_world_writable_status" -ne 0 ]; then
+		printf 'poshli: fs_is_world_writable: could not read file mode\n' >&2
+		unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status
+		return 1
+	fi
+
+	_poshli_fs_is_world_writable_mode=${_poshli_fs_is_world_writable_out%"${_poshli_fs_is_world_writable_out#??????????}"}
+	case $_poshli_fs_is_world_writable_mode in
+		[-dlbcps][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT][-rwxsStT])
+			;;
+		*)
+			printf 'poshli: fs_is_world_writable: could not read file mode\n' >&2
+			unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status \
+				_poshli_fs_is_world_writable_mode
+			return 1
+			;;
+	esac
+
+	case $_poshli_fs_is_world_writable_mode in
+		????????w*)
+			unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status \
+				_poshli_fs_is_world_writable_mode
+			return 0
+			;;
+	esac
+
+	unset _poshli_fs_is_world_writable_out _poshli_fs_is_world_writable_status \
+		_poshli_fs_is_world_writable_mode
+	return 1
 }
 fi
 

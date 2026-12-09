@@ -322,6 +322,133 @@ assert_true $? "fs_is_plain_text: not plain text returns 1 silently with empty s
 
 unset _out _st _err
 
+# --- fs_is_world_writable ------------------------------------------------
+# Operational function: 0 means the others-write bit is set; 1 is either
+# "not set" (silent) or "cannot evaluate" (diagnostic); 2 is a missing
+# argument. The mode-bit check is deliberately different from fs_is_writable.
+WW_DIR="$TMP_FIXTURE_DIR/world-writable"
+mkdir -p "$WW_DIR" || exit 1
+WW_FILE_0666="$WW_DIR/file-0666"
+WW_FILE_0644="$WW_DIR/file-0644"
+WW_FILE_0002="$WW_DIR/file-0002"
+WW_FILE_0020="$WW_DIR/file-0020"
+WW_FILE_0200="$WW_DIR/file-0200"
+WW_FILE_0000="$WW_DIR/file-0000"
+WW_DIR_0777="$WW_DIR/dir-0777"
+WW_DIR_0755="$WW_DIR/dir-0755"
+WW_DIR_1777="$WW_DIR/dir-1777"
+WW_LINK_0666="$WW_DIR/link-0666"
+WW_LINK_0644="$WW_DIR/link-0644"
+WW_DANGLING="$WW_DIR/dangling"
+WW_LF="$WW_DIR/line
+break"
+WW_HYPHEN="$WW_DIR/-n"
+
+: > "$WW_FILE_0666"; chmod 0666 "$WW_FILE_0666"
+: > "$WW_FILE_0644"; chmod 0644 "$WW_FILE_0644"
+: > "$WW_FILE_0002"; chmod 0002 "$WW_FILE_0002"
+: > "$WW_FILE_0020"; chmod 0020 "$WW_FILE_0020"
+: > "$WW_FILE_0200"; chmod 0200 "$WW_FILE_0200"
+: > "$WW_FILE_0000"; chmod 0000 "$WW_FILE_0000"
+mkdir -p "$WW_DIR_0777" "$WW_DIR_0755" "$WW_DIR_1777"
+chmod 0777 "$WW_DIR_0777"
+chmod 0755 "$WW_DIR_0755"
+chmod 1777 "$WW_DIR_1777"
+ln -s "$WW_FILE_0666" "$WW_LINK_0666"
+ln -s "$WW_FILE_0644" "$WW_LINK_0644"
+ln -s "$WW_DIR/does-not-exist" "$WW_DANGLING"
+: > "$WW_LF"; chmod 0666 "$WW_LF"
+: > "$WW_HYPHEN"; chmod 0666 "$WW_HYPHEN"
+
+fs_is_world_writable "$WW_FILE_0666"; assert_status 0 $? "fs_is_world_writable: 0666 is world-writable"
+fs_is_world_writable "$WW_FILE_0644"; assert_status 1 $? "fs_is_world_writable: 0644 is not world-writable"
+fs_is_world_writable "$WW_FILE_0002"; assert_status 0 $? "fs_is_world_writable: 0002 is world-writable"
+fs_is_world_writable "$WW_FILE_0020"; assert_status 1 $? "fs_is_world_writable: 0020 is not world-writable"
+fs_is_world_writable "$WW_FILE_0200"; assert_status 1 $? "fs_is_world_writable: 0200 is not world-writable"
+fs_is_world_writable "$WW_FILE_0000"; assert_status 1 $? "fs_is_world_writable: 0000 is not world-writable"
+fs_is_world_writable "$WW_DIR_0777"; assert_status 0 $? "fs_is_world_writable: 0777 directory is world-writable"
+fs_is_world_writable "$WW_DIR_0755"; assert_status 1 $? "fs_is_world_writable: 0755 directory is not world-writable"
+fs_is_world_writable "$WW_DIR_1777"; assert_status 0 $? "fs_is_world_writable: 1777 directory is world-writable"
+fs_is_world_writable "$WW_LINK_0666"; assert_status 0 $? "fs_is_world_writable: follows a symlink to 0666"
+fs_is_world_writable "$WW_LINK_0644"; assert_status 1 $? "fs_is_world_writable: follows a symlink to 0644"
+fs_is_world_writable "$WW_DANGLING"; assert_status 1 $? "fs_is_world_writable: dangling symlink (status 1)"
+fs_is_world_writable "$WW_DIR/missing"; assert_status 1 $? "fs_is_world_writable: missing path (status 1)"
+fs_is_world_writable "$WW_LF"; assert_status 0 $? "fs_is_world_writable: path with LF"
+( cd "$WW_DIR" && fs_is_world_writable -n ); assert_status 0 $? "fs_is_world_writable: leading-hyphen path"
+fs_is_world_writable; assert_status 2 $? "fs_is_world_writable: no argument (status 2)"
+fs_is_world_writable "$WW_FILE_0666" extra; assert_status 0 $? "fs_is_world_writable: extra arguments ignored"
+
+# False results are silent; evaluation failures diagnose.
+(
+	_out=$(fs_is_world_writable "$WW_FILE_0644" 2>&1)
+	_st=$?
+	[ "$_st" -eq 1 ] && [ -z "$_out" ]
+)
+assert_true $? "fs_is_world_writable: not world-writable is silent"
+(
+	_out=$(fs_is_world_writable "$WW_DIR/missing" 2>&1)
+	_st=$?
+	[ "$_st" -eq 1 ] && [ -z "$_out" ]
+)
+assert_true $? "fs_is_world_writable: missing path is silent"
+
+(
+	set -u
+	fs_is_world_writable "$WW_FILE_0666"
+)
+assert_status 0 $? "fs_is_world_writable works under set -u"
+(
+	set -u
+	fs_is_world_writable
+)
+assert_status 2 $? "fs_is_world_writable: no argument under set -u (status 2)"
+
+# The mode-bit check must not be confused with effective writability.
+if [ "$(id -u 2>/dev/null)" = "0" ]; then
+	printf '  [SKIP] fs_is_world_writable vs fs_is_writable [root can write any file]\n'
+else
+	fs_is_writable "$WW_FILE_0644"; _ww_w=$?
+	fs_is_world_writable "$WW_FILE_0644"; _ww_ww=$?
+	[ "$_ww_w" -eq 0 ] && [ "$_ww_ww" -eq 1 ]
+	assert_true $? "fs_is_world_writable: 0644 is writable by the user but not world-writable"
+	fs_is_writable "$WW_FILE_0002"; _ww_w=$?
+	fs_is_world_writable "$WW_FILE_0002"; _ww_ww=$?
+	[ "$_ww_w" -eq 1 ] && [ "$_ww_ww" -eq 0 ]
+	assert_true $? "fs_is_world_writable: 0002 is world-writable but not writable by the user"
+	unset _ww_w _ww_ww
+fi
+
+# Failure injection for the external ls. "command ls" bypasses functions, so
+# only the executable shim can be used; BusyBox may ignore it and then the
+# branch is a documented skip.
+_fs_ls_shim_ok=0
+if ( _test_shim_ls fail ); then
+	_fs_ls_shim_ok=1
+fi
+if [ "$_fs_ls_shim_ok" -eq 1 ]; then
+	(
+		_test_shim_ls fail || exit 1
+		_out=$(fs_is_world_writable "$WW_FILE_0666" 2>/dev/null)
+		_st=$?
+		_err=$(fs_is_world_writable "$WW_FILE_0666" 2>&1 >/dev/null)
+		[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ "$_err" = "poshli: fs_is_world_writable: could not read file mode" ]
+	)
+	assert_true $? "fs_is_world_writable: ls failure returns 1 with mode diagnostic"
+	(
+		_test_shim_ls garbage || exit 1
+		_out=$(fs_is_world_writable "$WW_FILE_0666" 2>/dev/null)
+		_st=$?
+		_err=$(fs_is_world_writable "$WW_FILE_0666" 2>&1 >/dev/null)
+		[ "$_st" -eq 1 ] && [ -z "$_out" ] && [ "$_err" = "poshli: fs_is_world_writable: could not read file mode" ]
+	)
+	assert_true $? "fs_is_world_writable: unparsable ls output returns 1 with mode diagnostic"
+else
+	printf '  [SKIP] fs_is_world_writable ls failure branches [ls shim is not honoured by this shell]\n'
+fi
+unset _fs_ls_shim_ok
+
+rm -rf "$WW_DIR"
+
 # Cleanup fixtures
 rm -rf "$TMP_FIXTURE_DIR"
 
