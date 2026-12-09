@@ -185,18 +185,18 @@ POSHLI follows Semantic Versioning using the format:
 MAJOR.MINOR.PATCH
 ```
 
-The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-core)) and is currently `0.7.0`.
+The current version is exposed as `POSHLI_VERSION` (see [Library Metadata](#library-metadata-core)) and is currently `0.8.0`.
 
-### 0.7.0 stabilization point
+### Stabilization baseline and the 0.8.0 phase
 
-`0.7.0` is the project's stabilization baseline. During the `0.7.x` line the public API is **frozen by policy**:
+`0.7.0` was the project's stabilization baseline. During the `0.7.x` line the public API was **frozen by policy**:
 
 - no new public functions or modules;
 - no new runtime dependencies;
 - no incompatible changes to names, arguments, output or return codes;
 - only bug fixes, security fixes, portability fixes, documentation and tests.
 
-Although Semantic Versioning permits changes during `0.y.z`, Poshli voluntarily restricts them during stabilization. Any new capability requires explicit maintainer approval and a separate `MINOR` release (`0.8.0` or later). The next major milestone is a `1.0.0` readiness review after real-world use.
+The maintainer approved a separate `MINOR` phase, `0.8.0`, which adds the utilities documented in this README. `0.8.0` is the current version; any further new capability still requires explicit maintainer approval and a separate `MINOR` release. The next major milestone remains a `1.0.0` readiness review after real-world use.
 
 ### Pre-1.0.0 development
 
@@ -249,13 +249,13 @@ The module-prefix renaming (see [Naming Policy](#naming-policy)) was technically
 
 ### Debian packaging
 
-The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.7.0-1` was built and validated locally with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`, and published on the GitHub Release [`v0.7.0`](https://github.com/gonzalofdz/poshli/releases/tag/v0.7.0) as `poshli_0.7.0-1_all.deb` (33 340 bytes, SHA-256 `51e0c88e59b8e19b1fbc73c07d8c20cab7a27ea9430e1b569bb079118ca4fd47`). The earlier `v0.6.0` and `v0.5.0` releases remain available. The package version separates the upstream version from the Debian revision:
+The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.7.0-1` was built and validated locally with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`, and published on the GitHub Release [`v0.7.0`](https://github.com/gonzalofdz/poshli/releases/tag/v0.7.0) as `poshli_0.7.0-1_all.deb` (33 340 bytes, SHA-256 `51e0c88e59b8e19b1fbc73c07d8c20cab7a27ea9430e1b569bb079118ca4fd47`). The earlier `v0.6.0` and `v0.5.0` releases remain available. The current upstream version is `0.8.0`; revision `0.8.0-1` is prepared in the working tree but has **not** been published, so the `0.7.0` asset remains the latest published release. The package version separates the upstream version from the Debian revision:
 
 ```text
-0.7.0-1
+0.8.0-1
 ```
 
-- `0.7.0` — upstream Poshli version (`POSHLI_VERSION`).
+- `0.8.0` — upstream Poshli version (`POSHLI_VERSION`).
 - `-1` — first Debian packaging revision of this upstream version; it declares `awk` in `Build-Depends` and a real `awk` provider in `Depends`.
 
 The packaging files specify `/usr/share/poshli/poshli.sh` as the install location. The package has **not** been uploaded to the Debian archive; it is distributed as a local/GitHub artifact.
@@ -342,7 +342,7 @@ Developers: [DEVELOPER.md](.github/DEVELOPER.md) documents the full criteria for
 
 | Variable | Description |
 | :--- | :--- |
-| `POSHLI_VERSION` | Constant string exposed by the loaded library containing the current POSHLI release version (e.g. `'0.7.0'`). |
+| `POSHLI_VERSION` | Constant string exposed by the loaded library containing the current POSHLI release version (e.g. `'0.8.0'`). |
 
 ---
 

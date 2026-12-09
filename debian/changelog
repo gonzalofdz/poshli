@@ -1,3 +1,17 @@
+poshli (0.8.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Add num_scale_decimal for exact decimal-to-scaled-integer conversion.
+  * Add num_in_range and num_clamp for exact integer range checks.
+  * Add num_muldiv for exact (a * b) / c with explicit rounding and
+    documented 32-bit-safe bounds.
+  * Add fs_is_world_writable, an operational mode-bit check that reads
+    only the mode field of ls -ldL.
+  * Keep a single generated bundle (poshli.sh); ls is an Essential
+    coreutils utility and no new package dependency is introduced.
+
+ -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Wed, 09 Dec 2026 12:00:00 +0100
+
 poshli (0.7.0-1) unstable; urgency=medium
 
   * New upstream release.

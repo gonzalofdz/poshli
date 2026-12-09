@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents working on **Poshli**: a POSIX shell function library, currently version `0.7.0` (pre-stable), distributed as a single bundle (`poshli.sh`) generated from `src/`.
+Instructions for AI coding agents working on **Poshli**: a POSIX shell function library, currently version `0.8.0` (pre-stable), distributed as a single bundle (`poshli.sh`) generated from `src/`.
 
 Human-facing docs: `README.md` (public contract), `.github/DEVELOPER.md` (working rulebook, including the Dependency Policy), `ROADMAP.md`. Read the relevant parts before changing code. If this file and those documents disagree, report it instead of guessing.
 
@@ -26,20 +26,23 @@ Check the `Makefile` for the current targets (`bundle`, `check-bundle`, `test`, 
 8. **Shell string limits are real limits:** arguments and variables cannot hold NUL, and `$(...)` strips trailing newlines. Document these limits; never promise what the API cannot deliver.
 9. **Locale independence:** results must not depend on the locale (`LC_ALL=C` for `od`, `awk`, `wc` where relevant).
 
-## Stabilization policy (0.7.0)
+## Stabilization policy (0.8.0)
 
-`0.7.0` is the stabilization baseline. The public API is frozen by policy during
-the `0.7.x` line:
+`0.7.0` was the stabilization baseline. During the `0.7.x` line the public API
+was frozen by policy:
 
-- do not add public functions or modules;
-- do not add runtime dependencies;
-- do not change names, arguments, output formats or documented return codes;
-- limit changes to bug fixes, security, portability, documentation and tests.
+- no new public functions or modules;
+- no new runtime dependencies;
+- no incompatible changes to names, arguments, output formats or documented
+  return codes;
+- only bug fixes, security, portability, documentation and tests.
 
-A new capability needs explicit maintainer approval and a separate approved
-phase with its own `MINOR` release (`0.8.0` or later). The next milestone is a
-`1.0.0` readiness review after real-world use; no `1.0.0` release should be
-prepared merely because `0.7.0` exists.
+The maintainer approved the `0.8.0` `MINOR` phase, which adds the numeric and
+filesystem utilities documented in `README.md`. `0.8.0` is the current version.
+A further new capability still needs explicit maintainer approval and a separate
+approved phase with its own `MINOR` release. The next milestone is a `1.0.0`
+readiness review after real-world use; no `1.0.0` release should be prepared
+merely because `0.8.0` exists.
 
 ## Code style
 
@@ -108,7 +111,7 @@ End every task with: what changed and why; tests run and their real results; she
 
 ## Current coverage (snapshot as of 0.8.0; update when it changes)
 
-- **Coverage snapshot (2026-12-09, 0.8.0 development):** the suite contains **1007 tests** (377 `num`, 99 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). Local matrix on Ubuntu 24.04.5: 3 shells (`dash` 0.5.12, `/bin/sh`, `bash` 5.2.21 `--posix`) × 3 `awk` implementations (GNU awk 5.2.1, `mawk` 1.3.4, BusyBox `awk`) × sources and bundle: **18 executions, 1007/1007, no skips**. BusyBox 1.36.1 `sh` with its own `awk`, sources and bundle: **2 executions, 997/997, two documented `[SKIP]` per execution** (the eight forced UID assertions of `system_is_root` and the two `ls`-failure assertions of `fs_is_world_writable`; this BusyBox build resolves `id` and `ls` as applets and ignores the PATH shims). No executed configuration failed. `make check-bundle`, `make api-inventory` (41 public functions, 7 modules), `make check-bashisms` and ShellCheck pass. `ksh93`, `mksh`, BWK `original-awk` and the external platforms were not re-run at this suite size; CI covers those dimensions. `POSHLI_VERSION` remains `0.7.0` during development. The historical evidence below remains valid for its own suite sizes, not for the current one.
+- **Coverage snapshot (2026-12-09, 0.8.0 development):** the suite contains **1007 tests** (377 `num`, 99 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). Local matrix on Ubuntu 24.04.5: 3 shells (`dash` 0.5.12, `/bin/sh`, `bash` 5.2.21 `--posix`) × 3 `awk` implementations (GNU awk 5.2.1, `mawk` 1.3.4, BusyBox `awk`) × sources and bundle: **18 executions, 1007/1007, no skips**. BusyBox 1.36.1 `sh` with its own `awk`, sources and bundle: **2 executions, 997/997, two documented `[SKIP]` per execution** (the eight forced UID assertions of `system_is_root` and the two `ls`-failure assertions of `fs_is_world_writable`; this BusyBox build resolves `id` and `ls` as applets and ignores the PATH shims). No executed configuration failed. `make check-bundle`, `make api-inventory` (41 public functions, 7 modules), `make check-bashisms` and ShellCheck pass. `ksh93`, `mksh`, BWK `original-awk` and the external platforms were not re-run at this suite size; CI covers those dimensions. `POSHLI_VERSION` is `0.8.0`. The historical evidence below remains valid for its own suite sizes, not for the current one.
 - **Coverage snapshot (2026-12-07, 0.7.0 release):** the suite contains **831 tests** (226 `num`, 74 `fs`, 50 `system`, 303 `str`, 151 `encoding`, 27 guards). Local matrix on Ubuntu 24.04.5: 3 shells (`dash` 0.5.12, `/bin/sh`, `bash` 5.2.21 `--posix`) × 3 `awk` implementations (GNU awk 5.2.1, `mawk` 1.3.4, BusyBox `awk`) × sources and bundle: **18 executions, 831/831, no skips**. BusyBox 1.36.1 `sh` with its own `awk`, sources and bundle: **2 executions, 823/823, one documented `[SKIP]` per execution** (the eight forced UID assertions of `system_is_root`; this BusyBox build resolves `id` as an applet and ignores the PATH shim). No executed configuration failed. Without a UTF-8 locale (`LC_ALL=C LANG=C`), sources are **831/831**. A simulated-`root` run (an `id -u` shim, not a real root session) is **825/825 with 4 documented skips** (the two `fs` permission checks plus the two `system_tmpdir` permission checks; skipped assertions are not counted). The harness self-check with `POSHLI_TEST_PRINTF_WERR=0` records **21 skips / 810/831**; with `=1` it runs **831/831**. `ksh93`, `mksh` and BWK `original-awk` were not installed in this run; no executed configuration failed, so these are availability gaps, not validation failures. Release `0.7.0` is published on tag `v0.7.0` (object `2178bc2640263df76336424d6e13c5ddc151fd6d`) pointing to `4d7000c`; CI on that commit: `tests` run **47731988627** (11/11) and `portability` run **47731988686** (5/5, 831/831 per configuration). The packaged `poshli_0.7.0-1_all.deb` (33 340 bytes, SHA-256 `51e0c88e59b8e19b1fbc73c07d8c20cab7a27ea9430e1b569bb079118ca4fd47`) was downloaded and verified. The historical evidence for older suite sizes remains valid for those sizes, not for the current one.
 - **Phase 6 CI evidence (commit `afab95f`):** `tests` run **46615708107** green (11/11 jobs, including `ksh93`/`mksh` × GNU awk/`mawk`) and `portability` run **46615708000** green (5/5 jobs: macOS 15/26 arm64, FreeBSD 15.1, OpenBSD 8.0 and NetBSD 11.1). This is CI evidence for the 777-test suite, not a local re-execution of the external platforms.
 - **Phase 7 local validation (2026-12-01, 0.6.0):** the 20-execution matrix is **777/777** with no skips; without a UTF-8 locale, sources and bundle are **777/777**; the simulated-`root` run is **775/777** with the two documented permission skips (an `id -u` shim, not a real root session); the harness self-check records **20 skips / 757/777** with `POSHLI_TEST_PRINTF_WERR=0` and **777/777** with `=1`. `api_inventory.sh`, `check_bashisms.sh`, ShellCheck and `make check-bundle` pass. Debian `0.6.0-1` builds with tests, `dpkg-checkbuilddeps` and Lintian are clean, and the packaged bundle is byte-identical to `poshli.sh`. Final CI on `c160645`: `tests` run **46621607742** green (11/11 jobs) and `portability` run **46621607674** green (5/5 jobs).
