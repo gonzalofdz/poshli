@@ -514,6 +514,8 @@ assert_eq "0" "$(num_scale_decimal 0.000 0)" "num_scale_decimal: zero with zero 
 assert_eq "1" "$(num_scale_decimal 1.000 0)" "num_scale_decimal: integer with zero places"
 assert_eq "0" "$(num_scale_decimal 000 0)" "num_scale_decimal: zero integer"
 assert_eq "9999999999" "$(num_scale_decimal 99999999.99 2)" "num_scale_decimal: result may exceed 32 bits"
+assert_eq "-150" "$(num_scale_decimal -1.5 2)" "num_scale_decimal: sign is preserved"
+assert_eq "-1" "$(num_scale_decimal -1.0 0)" "num_scale_decimal: negative integer with zero places"
 
 num_scale_decimal; assert_status 2 $? "num_scale_decimal: no arguments (status 2)"
 num_scale_decimal 1; assert_status 2 $? "num_scale_decimal: one argument (status 2)"
@@ -539,7 +541,29 @@ assert_eq "poshli: num_scale_decimal: invalid decimal places" "$_err" \
 _err=$(num_scale_decimal x 2 2>&1 >/dev/null)
 assert_eq "poshli: num_scale_decimal: invalid value" "$_err" \
 	"num_scale_decimal: invalid value uses the value diagnostic"
-unset _err
+
+# Input-length caps keep the zero-prefix canonicalization from becoming a
+# CPU denial path. The all-zero case is accepted and handled without the
+# quadratic strip; the cap rejects only an over-long non-zero representation.
+_scale_long=$(printf '%05000d' 0)
+num_scale_decimal "${_scale_long}.5" 2; assert_status 1 $? \
+	"num_scale_decimal: value over 4096 characters (status 1)"
+_err=$(num_scale_decimal "${_scale_long}.5" 2 2>&1 >/dev/null)
+assert_eq "poshli: num_scale_decimal: value too long" "$_err" \
+	"num_scale_decimal: value-too-long diagnostic"
+_scale_long=$(printf '%0100d' 0)
+num_scale_decimal 1.5 "$_scale_long"; assert_status 1 $? \
+	"num_scale_decimal: places over 64 characters (status 1)"
+_err=$(num_scale_decimal 1.5 "$_scale_long" 2>&1 >/dev/null)
+assert_eq "poshli: num_scale_decimal: decimal places too long" "$_err" \
+	"num_scale_decimal: places-too-long diagnostic"
+_scale_long=$(printf '%04094d' 0)
+assert_eq "50" "$(num_scale_decimal "${_scale_long}.5" 2)" \
+	"num_scale_decimal: long all-zero integer part is handled in O(1)"
+_scale_long=$(printf '%04096d' 0)
+assert_eq "0" "$(num_scale_decimal "$_scale_long" 0)" \
+	"num_scale_decimal: 4096-character all-zero value is at the limit"
+unset _scale_long _err
 
 (
 	set -u
@@ -637,6 +661,8 @@ assert_eq "100" "$(num_clamp 150 0 100)" "num_clamp: above the interval"
 assert_eq "0" "$(num_clamp -7 0 100)" "num_clamp: below the interval"
 assert_eq "50" "$(num_clamp 50 0 100)" "num_clamp: inside the interval"
 assert_eq "7" "$(num_clamp +007 -10 10)" "num_clamp: plus sign and leading zeros"
+assert_eq "-10" "$(num_clamp -50 -10 10)" "num_clamp: negative value clamps to the negative bound"
+assert_eq "-7" "$(num_clamp -007 -10 10)" "num_clamp: negative sign and leading zeros"
 assert_eq "0" "$(num_clamp -0 -10 10)" "num_clamp: negative zero"
 assert_eq "1000000000000000000000000000000" "$(num_clamp 999999999999999999999999999999999999 0 1000000000000000000000000000000)" "num_clamp: 36-digit value above the interval"
 assert_eq "999999999999999999999999999999" "$(num_clamp 999999999999999999999999999999 0 1000000000000000000000000000000)" "num_clamp: 30-digit value inside the interval"
@@ -655,6 +681,15 @@ num_clamp 1 x 2; assert_status 1 $? "num_clamp: invalid minimum (status 1)"
 num_clamp 1 0 x; assert_status 1 $? "num_clamp: invalid maximum (status 1)"
 num_clamp 5 10 0; assert_status 1 $? "num_clamp: min greater than max (status 1)"
 assert_eq "7" "$(num_clamp 7 0 10 extra)" "num_clamp: extra arguments ignored"
+
+# Long all-zero values exercise the awk canonicalization: the shell must not
+# strip a long zero prefix. Both calls must stay linear and correct.
+_scale_long=$(printf '%0100000d' 0)
+assert_eq "0" "$(num_clamp "$_scale_long" 0 9)" "num_clamp: 100k all-zero value"
+assert_eq "1" "$(num_clamp "${_scale_long}1" 0 9)" "num_clamp: 100k-zero value with a nonzero digit"
+num_in_range "$_scale_long" 0 9; assert_status 0 $? "num_in_range: 100k all-zero value"
+num_in_range "${_scale_long}1" 0 9; assert_status 0 $? "num_in_range: 100k-zero value with a nonzero digit"
+unset _scale_long
 
 _err=$(num_clamp 1.5 0 2 2>&1 >/dev/null)
 assert_eq "poshli: num_clamp: invalid value" "$_err" "num_clamp: invalid value diagnostic"
@@ -728,6 +763,7 @@ assert_eq "-1" "$(num_muldiv -1 1 2 floor)" "num_muldiv: floor negative below on
 assert_eq "0" "$(num_muldiv -1 1 2 ceil)" "num_muldiv: ceil negative below one"
 assert_eq "-1" "$(num_muldiv -1 1 2 round)" "num_muldiv: round negative below one"
 assert_eq "42" "$(num_muldiv 21 2 1 trunc)" "num_muldiv: c = 1"
+assert_eq "3" "$(num_muldiv 7 1 2 trunc EXTRA1 EXTRA2)" "num_muldiv: extra arguments ignored"
 assert_eq "0" "$(num_muldiv 0 -5 1 trunc)" "num_muldiv: zero product is not negative zero"
 assert_eq "0" "$(num_muldiv -1 1 2 trunc)" "num_muldiv: trunc does not print -0"
 assert_eq "0" "$(num_muldiv -1 1 2 ceil)" "num_muldiv: ceil does not print -0"

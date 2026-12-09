@@ -175,6 +175,14 @@ num_randomize() {
 
 num_scale_decimal() {
 	[ $# -ge 2 ] || return 2
+	if [ ${#1} -gt 4096 ]; then
+		printf 'poshli: num_scale_decimal: value too long\n' >&2
+		return 1
+	fi
+	if [ ${#2} -gt 64 ]; then
+		printf 'poshli: num_scale_decimal: decimal places too long\n' >&2
+		return 1
+	fi
 	num_is_number "$1" || {
 		printf 'poshli: num_scale_decimal: invalid value\n' >&2
 		return 1
@@ -184,8 +192,12 @@ num_scale_decimal() {
 		return 1
 	}
 
-	_poshli_num_scale_decimal_places=${2#"${2%%[!0]*}"}
-	[ -n "$_poshli_num_scale_decimal_places" ] || _poshli_num_scale_decimal_places=0
+	case $2 in
+		*[!0]*)
+			_poshli_num_scale_decimal_places=${2#"${2%%[!0]*}"}
+			;;
+		*) _poshli_num_scale_decimal_places=0 ;;
+	esac
 	if [ ${#_poshli_num_scale_decimal_places} -gt 2 ] ||
 		[ "$_poshli_num_scale_decimal_places" -gt 18 ]; then
 		printf 'poshli: num_scale_decimal: invalid decimal places\n' >&2
@@ -216,8 +228,12 @@ num_scale_decimal() {
 			;;
 	esac
 
-	_poshli_num_scale_decimal_integer=${_poshli_num_scale_decimal_integer#"${_poshli_num_scale_decimal_integer%%[!0]*}"}
-	[ -n "$_poshli_num_scale_decimal_integer" ] || _poshli_num_scale_decimal_integer=0
+	case $_poshli_num_scale_decimal_integer in
+		*[!0]*)
+			_poshli_num_scale_decimal_integer=${_poshli_num_scale_decimal_integer#"${_poshli_num_scale_decimal_integer%%[!0]*}"}
+			;;
+		*) _poshli_num_scale_decimal_integer=0 ;;
+	esac
 
 	_poshli_num_scale_decimal_keep=
 	_poshli_num_scale_decimal_rest=$_poshli_num_scale_decimal_fraction
@@ -243,8 +259,12 @@ num_scale_decimal() {
 	esac
 
 	_poshli_num_scale_decimal_result=${_poshli_num_scale_decimal_integer}${_poshli_num_scale_decimal_keep}
-	_poshli_num_scale_decimal_result=${_poshli_num_scale_decimal_result#"${_poshli_num_scale_decimal_result%%[!0]*}"}
-	[ -n "$_poshli_num_scale_decimal_result" ] || _poshli_num_scale_decimal_result=0
+	case $_poshli_num_scale_decimal_result in
+		*[!0]*)
+			_poshli_num_scale_decimal_result=${_poshli_num_scale_decimal_result#"${_poshli_num_scale_decimal_result%%[!0]*}"}
+			;;
+		*) _poshli_num_scale_decimal_result=0 ;;
+	esac
 	if [ "$_poshli_num_scale_decimal_result" = 0 ]; then
 		_poshli_num_scale_decimal_sign=
 	else
@@ -351,9 +371,15 @@ num_clamp() {
 		}
 		BEGIN {
 			if (cmp(lo, hi) > 0) { print "INVALID"; exit 0 }
-			if (cmp(v, lo) < 0) { print "lo"; exit 0 }
-			if (cmp(v, hi) > 0) { print "hi"; exit 0 }
-			print "v"
+			sel = v
+			if (cmp(v, lo) < 0) sel = lo
+			else if (cmp(v, hi) > 0) sel = hi
+			s = sel ""; sign = ""
+			if (substr(s, 1, 1) == "-") { sign = "-"; s = substr(s, 2) }
+			else if (substr(s, 1, 1) == "+") { s = substr(s, 2) }
+			sub(/^0+/, "", s); if (s == "") s = "0"
+			if (s == "0") sign = ""
+			print sign s
 		}' 2>/dev/null)
 	_poshli_num_clamp_status=$?
 	if [ "$_poshli_num_clamp_status" -ne 0 ]; then
@@ -362,48 +388,24 @@ num_clamp() {
 		return 1
 	fi
 	case $_poshli_num_clamp_result in
-		lo) _poshli_num_clamp_value=$2 ;;
-		hi) _poshli_num_clamp_value=$3 ;;
-		v)  _poshli_num_clamp_value=$1 ;;
 		INVALID)
 			printf 'poshli: num_clamp: invalid bounds\n' >&2
 			unset _poshli_num_clamp_result _poshli_num_clamp_status
 			return 1
 			;;
-		*)
-			printf 'poshli: num_clamp: could not compare values\n' >&2
-			unset _poshli_num_clamp_result _poshli_num_clamp_status
-			return 1
-			;;
 	esac
-
-	case $_poshli_num_clamp_value in
-		-*)
-			_poshli_num_clamp_sign=-
-			_poshli_num_clamp_value=${_poshli_num_clamp_value#-}
-			;;
-		+*)
-			_poshli_num_clamp_sign=
-			_poshli_num_clamp_value=${_poshli_num_clamp_value#+}
-			;;
-		*) _poshli_num_clamp_sign= ;;
-	esac
-	_poshli_num_clamp_value=${_poshli_num_clamp_value#"${_poshli_num_clamp_value%%[!0]*}"}
-	[ -n "$_poshli_num_clamp_value" ] || _poshli_num_clamp_value=0
-	if [ "$_poshli_num_clamp_value" = 0 ]; then
-		_poshli_num_clamp_sign=
-	else
-		_poshli_num_clamp_value=${_poshli_num_clamp_sign}${_poshli_num_clamp_value}
+	if ! num_is_integer "$_poshli_num_clamp_result"; then
+		printf 'poshli: num_clamp: could not compare values\n' >&2
+		unset _poshli_num_clamp_result _poshli_num_clamp_status
+		return 1
 	fi
 
-	printf '%s\n' "$_poshli_num_clamp_value" || {
+	printf '%s\n' "$_poshli_num_clamp_result" || {
 		printf 'poshli: num_clamp: could not write result\n' >&2
-		unset _poshli_num_clamp_result _poshli_num_clamp_status \
-			_poshli_num_clamp_value _poshli_num_clamp_sign
+		unset _poshli_num_clamp_result _poshli_num_clamp_status
 		return 1
 	}
-	unset _poshli_num_clamp_result _poshli_num_clamp_status \
-		_poshli_num_clamp_value _poshli_num_clamp_sign
+	unset _poshli_num_clamp_result _poshli_num_clamp_status
 	return 0
 }
 
