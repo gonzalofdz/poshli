@@ -11,6 +11,11 @@
 if [ -z "${_POSHLI_SYSTEM_LOADED+x}" ]; then
 _POSHLI_SYSTEM_LOADED=1
 
+#	Carriage return used by system_tmpdir to reject CR in TMPDIR. It is
+#	precomputed at load time so the function does not fork a subshell on
+#	every call, and so the source file itself stays free of raw CR.
+_POSHLI_SYSTEM_CR=$(printf '\r')
+
 system_is_root() {
 #	Returns 0 if the effective user ID is 0 (root).
 #	Returns 1 otherwise, including when id cannot be queried.
@@ -104,11 +109,11 @@ system_tmpdir() {
 	esac
 
 	#	A path with LF or CR would break the one-line result and could
-	#	inject text into the caller's output. The CR pattern is built
-	#	with printf so the source file itself stays free of raw CR.
+	#	inject text into the caller's output. The CR value is precomputed
+	#	at load time; see _POSHLI_SYSTEM_CR above.
 	case $_poshli_system_tmpdir_path in
 	*'
-'*|*"$(printf '\r')"*)
+'*|*"$_POSHLI_SYSTEM_CR"*)
 		printf 'poshli: system_tmpdir: TMPDIR contains a line break\n' >&2
 		unset _poshli_system_tmpdir_path
 		return 1

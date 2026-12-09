@@ -782,6 +782,8 @@ fi
 if [ -z "${_POSHLI_SYSTEM_LOADED+x}" ]; then
 _POSHLI_SYSTEM_LOADED=1
 
+_POSHLI_SYSTEM_CR=$(printf '\r')
+
 system_is_root() {
 	_poshli_system_is_root_uid=$(command id -u 2>/dev/null) || {
 		unset _poshli_system_is_root_uid
@@ -822,7 +824,7 @@ system_tmpdir() {
 
 	case $_poshli_system_tmpdir_path in
 	*'
-'*|*"$(printf '\r')"*)
+'*|*"$_POSHLI_SYSTEM_CR"*)
 		printf 'poshli: system_tmpdir: TMPDIR contains a line break\n' >&2
 		unset _poshli_system_tmpdir_path
 		return 1
