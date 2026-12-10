@@ -24,5 +24,6 @@ Because shell scripts execute commands directly within system shells, POSHLI enf
 If you discover a security vulnerability in POSHLI:
 
 1. **Do not open a public issue.**
-2. Send an email describing the issue, impact, and a minimal reproducible example to: `humanogonzalo@gmail.com`.
-3. We will acknowledge receipt within 48 hours and coordinate a fix and release.
+2. Prefer GitHub's private vulnerability reporting: open the repository's **Security** tab and select **Report a vulnerability**.
+3. If you cannot use GitHub, send an email describing the issue, impact, and a minimal reproducible example to: `abuse@taodar.com`.
+4. We will acknowledge receipt within 48 hours and coordinate a fix and release.
