@@ -8,8 +8,10 @@ poshli (0.10.0-1) UNRELEASED; urgency=medium
     time_weekday, time_parse_hhmm and time_format_duration.
     Deterministic proleptic Gregorian calendar arithmetic with no new
     runtime tools.
+  * Update the contact address to dev@taodar.com and the copyright
+    holder to Taodar.
 
- -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Wed, 09 Dec 2026 15:00:00 +0100
+ -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Thu, 10 Dec 2026 03:50:22 +0100
 
 poshli (0.9.0-1) unstable; urgency=medium
 
@@ -20,7 +22,7 @@ poshli (0.9.0-1) unstable; urgency=medium
     and r/w/x; fs_is_world_writable is the other-w case.
   * No new runtime tools: ls and id are already used by the library.
 
- -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Wed, 09 Dec 2026 14:00:00 +0100
+ -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Wed, 09 Dec 2026 14:00:00 +0100
 
 poshli (0.8.0-1) unstable; urgency=medium
 
@@ -34,7 +36,7 @@ poshli (0.8.0-1) unstable; urgency=medium
   * Keep a single generated bundle (poshli.sh); ls is an Essential
     coreutils utility and no new package dependency is introduced.
 
- -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Wed, 09 Dec 2026 12:00:00 +0100
+ -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Wed, 09 Dec 2026 12:00:00 +0100
 
 poshli (0.7.0-1) unstable; urgency=medium
 
@@ -43,7 +45,7 @@ poshli (0.7.0-1) unstable; urgency=medium
   * Keep a single generated bundle (poshli.sh); no additional runtime
     dependency is introduced.
 
- -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Mon, 07 Dec 2026 12:00:00 +0100
+ -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Mon, 07 Dec 2026 12:00:00 +0100
 
 poshli (0.6.0-1) unstable; urgency=medium
 
@@ -53,13 +55,13 @@ poshli (0.6.0-1) unstable; urgency=medium
   * Add str_remove_prefix, str_remove_suffix, str_join and str_quote.
   * Add str_repeat with a documented 0..100000 count limit.
 
- -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Tue, 01 Dec 2026 10:29:00 +0100
+ -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Tue, 01 Dec 2026 10:29:00 +0100
 
 poshli (0.5.0-2) unstable; urgency=medium
 
   * Declare awk in Build-Depends and a real awk provider in Depends.
 
- -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Tue, 24 Nov 2026 00:00:18 +0100
+ -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Tue, 24 Nov 2026 00:00:18 +0100
 
 poshli (0.5.0-1) unstable; urgency=medium
 
@@ -70,4 +72,4 @@ poshli (0.5.0-1) unstable; urgency=medium
   * Package the library under LGPL-3.0-only; the embedded Unicode 15.0.0
     case-mapping data is distributed under Unicode-DFS-2016.
 
- -- Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>  Mon, 23 Nov 2026 06:54:02 +0100
+ -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Mon, 23 Nov 2026 06:54:02 +0100

@@ -4,7 +4,7 @@
 #  Runtime environment support module
 #
 #  SPDX-License-Identifier: LGPL-3.0-only
-#  Copyright (C) 2017-2018, 2026 Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>
+#  Copyright (C) 2017-2018, 2026 Taodar
 #  This file is part of POSHLI. See LICENSE for the full license text.
 #
 

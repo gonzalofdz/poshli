@@ -3,7 +3,7 @@
 # POSHLI - external awk shim for failure-injection tests
 #
 # SPDX-License-Identifier: LGPL-3.0-only
-# Copyright (C) 2017-2018, 2026 Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>
+# Copyright (C) 2017-2018, 2026 Taodar
 # This file is part of POSHLI. See LICENSE for the full license text.
 #
 # ksh93 reports status 256 for a shell function used as the last command

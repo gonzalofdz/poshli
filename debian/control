@@ -1,7 +1,7 @@
 Source: poshli
 Section: shells
 Priority: optional
-Maintainer: Luis Gonzalo Fernández-Díez <humanogonzalo@gmail.com>
+Maintainer: Luis Gonzalo Fernández-Díez <dev@taodar.com>
 Build-Depends: awk, debhelper-compat (= 13)
 Standards-Version: 4.7.4.1
 Homepage: https://github.com/gonzalofdz/poshli
