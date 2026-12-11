@@ -25,7 +25,7 @@
 By default, POSHLI installs to `~/.local/lib/poshli/`:
 
 ```sh
-git clone https://github.com/gonzalofdz/poshli.git
+git clone https://github.com/taodardev/poshli.git
 cd poshli
 make install
 ```
@@ -250,7 +250,7 @@ The module-prefix renaming (see [Naming Policy](#naming-policy)) was technically
 
 ### Debian packaging
 
-The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.9.0-1` was built and validated locally with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`, and published on the GitHub Release [`v0.9.0`](https://github.com/gonzalofdz/poshli/releases/tag/v0.9.0) as `poshli_0.9.0-1_all.deb` (39 850 bytes, SHA-256 `690edb1a7f82bfc609551dd80e4e4d47e46f68d83b8a2e0c6a4f7cdb05d4b20c`). The release also attaches the source package (`poshli_0.9.0-1.dsc`, `poshli_0.9.0.orig.tar.gz` and `poshli_0.9.0-1.debian.tar.xz`); its `SHA256SUMS` covers the `.deb` and the three source files. The binary package is Lintian-clean; the source `.changes` reports only the expected `newer-standards-version` warning and the documented `Build-Depends: awk` virtual-package warning. The earlier `v0.8.0`, `v0.7.0`, `v0.6.0` and `v0.5.0` releases remain available. The package version separates the upstream version from the Debian revision:
+The repository includes a `debian/` directory with packaging files for the `poshli` package. Revision `0.9.0-1` was built and validated locally with `dpkg-buildpackage`, `dpkg-checkbuilddeps` and `lintian`, and published on the GitHub Release [`v0.9.0`](https://github.com/taodardev/poshli/releases/tag/v0.9.0) as `poshli_0.9.0-1_all.deb` (39 850 bytes, SHA-256 `690edb1a7f82bfc609551dd80e4e4d47e46f68d83b8a2e0c6a4f7cdb05d4b20c`). The release also attaches the source package (`poshli_0.9.0-1.dsc`, `poshli_0.9.0.orig.tar.gz` and `poshli_0.9.0-1.debian.tar.xz`); its `SHA256SUMS` covers the `.deb` and the three source files. The binary package is Lintian-clean; the source `.changes` reports only the expected `newer-standards-version` warning and the documented `Build-Depends: awk` virtual-package warning. The earlier `v0.8.0`, `v0.7.0`, `v0.6.0` and `v0.5.0` releases remain available. The package version separates the upstream version from the Debian revision:
 
 ```text
 0.9.0-1

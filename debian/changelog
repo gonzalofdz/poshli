@@ -10,8 +10,10 @@ poshli (0.10.0-1) UNRELEASED; urgency=medium
     runtime tools.
   * Update the contact address to dev@taodar.com and the copyright
     holder to Taodar.
+  * Update the repository URLs to the taodardev organization after the
+    GitHub transfer.
 
- -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Thu, 10 Dec 2026 03:50:22 +0100
+ -- Luis Gonzalo Fernández-Díez <dev@taodar.com>  Fri, 11 Dec 2026 13:16:39 +0100
 
 poshli (0.9.0-1) unstable; urgency=medium
 

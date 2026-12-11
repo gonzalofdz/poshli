@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: poshli
 Upstream-Contact: Luis Gonzalo Fernández-Díez <dev@taodar.com>
-Source: https://github.com/gonzalofdz/poshli
+Source: https://github.com/taodardev/poshli
 
 Files: *
 Copyright: 2017-2018, 2026 Taodar
