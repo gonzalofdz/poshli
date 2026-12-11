@@ -70,6 +70,7 @@ These are deliberate design choices to keep unless new evidence and tests justif
   - [x] Local validation matrix executed: **20 executions, 777/777, no failures or skips** (`dash`, `/bin/sh`, `bash --posix` × GNU awk, `mawk`, BusyBox `awk` × sources/bundle, plus BusyBox `sh` with its own `awk`).
   - [x] Committed as `66d0d7a` (`feat: add phase 6 numeric and string utilities`) and `afab95f` (`docs: record phase 6 contracts and validation`). CI on `afab95f`: `tests` run **46615708107** green (11/11 jobs) and `portability` run **46615708000** green (5/5 jobs).
   - **Pending validation (availability gaps, not failures):** `ksh93`, `mksh` and BWK `original-awk` are not installed in this local environment; the `ksh93`/`mksh` dimension is covered by CI. macOS, FreeBSD, OpenBSD and NetBSD were not re-run locally at this suite size; CI covers the pinned external configurations.
+- [x] **Repository migration to `taodardev` (2026-12-11).** The canonical repository is `https://github.com/taodardev/poshli`; the former URLs redirect only as a courtesy. README, the Debian metadata (`Homepage`, `Vcs-*`, `Source`, `debian/watch`) and the historical links were updated. Tags `v0.5.0`–`v0.9.0`, their annotations, the published releases and assets, and the commit authorship are unchanged. `PLAN.md` remains the historical record and is not rewritten. CI on `966f339`: `tests` run **48782341486** green (11/11 jobs) and `portability` run **48782351359** green (5/5 jobs).
 
 ## Current
 
